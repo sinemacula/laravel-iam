@@ -24,21 +24,24 @@ final readonly class TenantPolicyVersion
     private const string ALGORITHM = 'sha256';
 
     /**
-     * The version of the enforcement, exemption and requirement together.
+     * The version of the enforcement, exemption, requirement and first-factor
+     * acceptance together.
      *
      * @param  \SineMacula\Laravel\Sso\Enforcement\EnforcementPolicy  $policy
      * @param  ?\SineMacula\Laravel\Sso\Enforcement\Enums\ExemptionOutcome  $exemption
      * @param  \SineMacula\Laravel\Authentication\Requirements\Requirement  $requirement
+     * @param  bool  $acceptsFirstFactor
      * @return string
      *
      * @throws \JsonException
      */
-    public static function of(EnforcementPolicy $policy, ?ExemptionOutcome $exemption, Requirement $requirement): string
+    public static function of(EnforcementPolicy $policy, ?ExemptionOutcome $exemption, Requirement $requirement, bool $acceptsFirstFactor): string
     {
         $inputs = [
-            'enforcement' => $policy->jsonSerialize(),
-            'exemption'   => $exemption?->value,
-            'mfa'         => self::requirement($requirement),
+            'enforcement'  => $policy->jsonSerialize(),
+            'exemption'    => $exemption?->value,
+            'mfa'          => self::requirement($requirement),
+            'first_factor' => $acceptsFirstFactor,
         ];
 
         return hash(self::ALGORITHM, json_encode($inputs, JSON_THROW_ON_ERROR));

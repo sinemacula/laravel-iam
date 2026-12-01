@@ -37,11 +37,11 @@ final class TenantPolicyVersionTest extends TestCase
      */
     public function testTheSameInputsGiveTheSameVersion(): void
     {
-        $version = TenantPolicyVersion::of(self::required(), null, self::requirement());
+        $version = TenantPolicyVersion::of(self::required(), null, self::requirement(), true);
 
         self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $version);
         self::assertSame(TenantRequirement::VERSION_MAX_LENGTH, strlen($version));
-        self::assertSame($version, TenantPolicyVersion::of(self::required(), null, self::requirement()));
+        self::assertSame($version, TenantPolicyVersion::of(self::required(), null, self::requirement(), true));
     }
 
     /**
@@ -83,6 +83,8 @@ final class TenantPolicyVersionTest extends TestCase
 
         yield 'a minimum level' => [static fn (): string => self::versionOf(requirement: new Requirement(minimumLevel: new LevelRequirement(AssuranceLevel::AAL2)))];
 
+        yield 'the first factor not accepted' => [static fn (): string => self::versionOf(acceptsFirstFactor: false)];
+
         yield 'nothing required' => [static fn (): string => self::versionOf(requirement: new Requirement)];
     }
 
@@ -106,7 +108,7 @@ final class TenantPolicyVersionTest extends TestCase
     public function testAMinimumLevelsLevelAndAgeAreEachPartOfTheVersion(): void
     {
         $versions = array_map(
-            static fn (LevelRequirement $level): string => TenantPolicyVersion::of(self::required(), null, new Requirement(minimumLevel: $level)),
+            static fn (LevelRequirement $level): string => TenantPolicyVersion::of(self::required(), null, new Requirement(minimumLevel: $level), true),
             [new LevelRequirement(AssuranceLevel::AAL2), new LevelRequirement(AssuranceLevel::AAL3), new LevelRequirement(AssuranceLevel::AAL2, 300)],
         );
 
@@ -155,13 +157,14 @@ final class TenantPolicyVersionTest extends TestCase
      * @param  ?\SineMacula\Laravel\Sso\Enforcement\EnforcementPolicy  $policy
      * @param  ?\SineMacula\Laravel\Sso\Enforcement\Enums\ExemptionOutcome  $exemption
      * @param  ?\SineMacula\Laravel\Authentication\Requirements\Requirement  $requirement
+     * @param  bool  $acceptsFirstFactor
      * @return string
      *
      * @throws \JsonException
      */
-    private static function versionOf(?EnforcementPolicy $policy = null, ?ExemptionOutcome $exemption = null, ?Requirement $requirement = null): string
+    private static function versionOf(?EnforcementPolicy $policy = null, ?ExemptionOutcome $exemption = null, ?Requirement $requirement = null, bool $acceptsFirstFactor = true): string
     {
-        return TenantPolicyVersion::of($policy ?? self::required(), $exemption, $requirement ?? self::requirement());
+        return TenantPolicyVersion::of($policy ?? self::required(), $exemption, $requirement ?? self::requirement(), $acceptsFirstFactor);
     }
 
     /**

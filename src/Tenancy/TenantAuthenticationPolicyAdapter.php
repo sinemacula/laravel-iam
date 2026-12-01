@@ -12,6 +12,7 @@ use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
 use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyContext;
 use SineMacula\Laravel\Authentication\Tenancy\TenantRequirement;
 use SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException;
+use SineMacula\Laravel\Iam\Sso\ConnectionTrust;
 use SineMacula\Laravel\Iam\Sso\IdentityReferences;
 use SineMacula\Laravel\Iam\Sso\Translation\ClientTranslator;
 use SineMacula\Laravel\Sso\Contracts\Enforcement;
@@ -37,6 +38,7 @@ final readonly class TenantAuthenticationPolicyAdapter implements TenantAuthenti
      * @param  \Illuminate\Contracts\Container\Container  $container
      * @param  \SineMacula\Laravel\Iam\Tenancy\TenantMfaRequirements  $requirements
      * @param  \SineMacula\Laravel\Iam\Sso\IdentityReferences  $identities
+     * @param  \SineMacula\Laravel\Iam\Sso\ConnectionTrust  $connections
      */
     public function __construct(
 
@@ -48,6 +50,9 @@ final readonly class TenantAuthenticationPolicyAdapter implements TenantAuthenti
 
         /** Names the identity to SSO. */
         private IdentityReferences $identities,
+
+        /** Whether the tenant owns the connection the session signed in through. */
+        private ConnectionTrust $connections,
     ) {}
 
     /**
@@ -65,13 +70,16 @@ final readonly class TenantAuthenticationPolicyAdapter implements TenantAuthenti
     #[\Override]
     public function requirementFor(TenantPolicyContext $context): TenantRequirement
     {
-        $tenantId  = self::tenantIdOf($context->tenant);
-        $policy    = $this->container->make(Enforcement::class)->policy($tenantId, $context->application);
-        $exemption = $this->exemption($policy, $context);
-        $factor    = $this->requirements->requirementFor($context, $tenantId);
-        $enforced  = $policy->isRequired() && $exemption !== ExemptionOutcome::EXEMPT;
+        $tenantId     = self::tenantIdOf($context->tenant);
+        $policy       = $this->container->make(Enforcement::class)->policy($tenantId, $context->application);
+        $connectionId = $context->connectionId();
+        $satisfied    = $connectionId !== null && $policy->isRequired() && $policy->isSatisfiedBy($connectionId);
+        $accepted     = $connectionId === null || in_array($connectionId, $policy->connectionIds, true) || $this->connections->owns($tenantId, $connectionId);
+        $exemption    = $policy->isRequired() && !$satisfied ? $this->exemption($policy, $context, $accepted) : null;
+        $factor       = $this->requirements->requirementFor($context, $tenantId);
+        $connections  = $policy->isRequired() && $exemption !== ExemptionOutcome::EXEMPT ? $policy->connectionIds : null;
 
-        return new TenantRequirement(TenantPolicyVersion::of($policy, $exemption, $factor), $factor, $enforced ? $policy->connectionIds : null);
+        return new TenantRequirement(TenantPolicyVersion::of($policy, $exemption, $factor, $accepted), $factor, $connections, $accepted);
     }
 
     /**
@@ -90,37 +98,27 @@ final readonly class TenantAuthenticationPolicyAdapter implements TenantAuthenti
     }
 
     /**
-     * Whether the identity is exempt, or `null` when the rule would not refuse.
+     * Whether the identity is exempt from a rule its session does not satisfy.
      *
      * @param  \SineMacula\Laravel\Sso\Enforcement\EnforcementPolicy  $policy
      * @param  \SineMacula\Laravel\Authentication\Tenancy\TenantPolicyContext  $context
-     * @return ?\SineMacula\Laravel\Sso\Enforcement\Enums\ExemptionOutcome
+     * @param  bool  $accepted
+     * @return \SineMacula\Laravel\Sso\Enforcement\Enums\ExemptionOutcome
      *
      * @throws \Illuminate\Contracts\Container\BindingResolutionException
      * @throws \InvalidArgumentException
-     * @throws \LogicException
      * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
      */
-    private function exemption(EnforcementPolicy $policy, TenantPolicyContext $context): ?ExemptionOutcome
+    private function exemption(EnforcementPolicy $policy, TenantPolicyContext $context, bool $accepted): ExemptionOutcome
     {
-        if (!$policy->isRequired()) {
-            return null;
-        }
-
-        $connectionId = $context->connectionId();
-
-        if ($connectionId !== null && $policy->isSatisfiedBy($connectionId)) {
-            return null;
-        }
-
         $identity  = $this->identities->reference($context->identity);
         $sessionId = self::sessionIdOf($context->session);
         $client    = $context->client === null ? new SsoClient(null, null) : ClientTranslator::toSso($context->client);
 
         $gate = $this->container->make(ExemptionGate::class);
 
-        // Only an admitted call reports its exemption.
-        return $context->rejudging
+        // Only an admitted call the tenant does not refuse reports its exemption.
+        return $context->rejudging || !$accepted
             ? $gate->judge($policy, $context->application, $identity)
             : $gate->admit($policy, $context->application, $identity, $client, $sessionId);
     }

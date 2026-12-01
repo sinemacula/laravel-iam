@@ -146,7 +146,7 @@ final class CompliantSessionUnderAnOlderSnapshotTest extends TestCase
         self::assertSame([], $this->exemptions()->asked(), 'The gate was asked for a session through a satisfying connection.');
         Event::assertNotDispatched(ExemptionUsed::class);
         self::assertNull($stored->getRevokedAt());
-        self::assertSame(TenantPolicyVersion::of($policy, null, new Requirement), $answer->version);
+        self::assertSame(TenantPolicyVersion::of($policy, null, new Requirement, true), $answer->version);
         self::assertSame($answer->version, $stored->getTenantPolicyVersion());
     }
 
