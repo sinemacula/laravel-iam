@@ -761,7 +761,7 @@ final class InteractsWithIamTest extends TestCase
     {
         $this->openTenancy();
 
-        // The tenant accepts a first factor only through a connection it trusts.
+        // The tenant accepts an SSO first factor only through its own.
         DB::table('sso_connections')->insert([
             'id'                => self::SSO_CONNECTION,
             'tenant_id'         => self::TENANT,
