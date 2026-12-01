@@ -19,6 +19,7 @@ use SineMacula\Laravel\Authentication\Models\Session;
 use SineMacula\Laravel\Authentication\Passkeys\Enums\PasskeyRegistrationStatus;
 use SineMacula\Laravel\Authentication\Passkeys\PasskeyRegistration;
 use SineMacula\Laravel\Authentication\Passkeys\RegisteredPasskey;
+use SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind;
 use SineMacula\Laravel\Authentication\Proofs\Enums\Purpose;
 use SineMacula\Laravel\Authentication\Proofs\ObservedProperties;
 use SineMacula\Laravel\Authentication\Proofs\ProofBinding;
@@ -110,8 +111,14 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         self::assertSame($factor->id, $completion->factor->id);
         self::assertNull($completion->verification);
         self::assertInstanceOf(FactorChangeResult::class, $completion->completion());
-        self::assertTrue($completion->completion()->isPending());
+        self::assertTrue($completion->completion()->isActive());
         self::assertTrue(PasskeyAssociation::query()->where('factor_id', $factor->id)->exists());
+
+        $proof = $this->proofsOf($session)[0];
+
+        self::assertSame(ProofKind::ADDITIONAL_FACTOR, $proof->kind);
+        self::assertSame(Purpose::ENROLLMENT, $proof->purpose);
+        self::assertSame($factor->id, $proof->factor);
     }
 
     /**
