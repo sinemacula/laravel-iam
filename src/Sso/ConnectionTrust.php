@@ -40,23 +40,19 @@ final readonly class ConnectionTrust
      */
     public function trusts(string $tenantId, string $connectionId, string $application): bool
     {
-        if (self::tenantOf($connectionId) === $tenantId) {
-            return true;
-        }
-
-        return in_array($connectionId, $this->container->make(Enforcement::class)->policy($tenantId, $application)->connectionIds, true);
+        return $this->owns($tenantId, $connectionId)
+            || in_array($connectionId, $this->container->make(Enforcement::class)->policy($tenantId, $application)->connectionIds, true);
     }
 
     /**
-     * The tenant SSO records for the connection, read on the write connection.
+     * Whether the connection is the tenant's own, read on the write connection.
      *
+     * @param  string  $tenantId
      * @param  string  $connectionId
-     * @return ?string
+     * @return bool
      */
-    private static function tenantOf(string $connectionId): ?string
+    public function owns(string $tenantId, string $connectionId): bool
     {
-        $connection = Connection::query()->useWritePdo()->whereKey($connectionId)->first();
-
-        return $connection?->getTenantId();
+        return Connection::query()->useWritePdo()->whereKey($connectionId)->first()?->getTenantId() === $tenantId;
     }
 }

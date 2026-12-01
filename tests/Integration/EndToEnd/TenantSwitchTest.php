@@ -24,6 +24,7 @@ use SineMacula\Laravel\Authentication\Sessions\SwitchResult;
 use SineMacula\Laravel\Authentication\Sessions\SwitchTarget;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
 use SineMacula\Laravel\Authorization\Facades\Authorization;
+use SineMacula\Laravel\Iam\Facades\Iam;
 use SineMacula\Laravel\Iam\Tenancy\TenantAuthenticationPolicyAdapter;
 use SineMacula\Laravel\Mfa\Context\CallerContext;
 use SineMacula\Laravel\Mfa\Contracts\ActiveTenantResolver;
@@ -156,6 +157,35 @@ final class TenantSwitchTest extends TestCase
         $this->request('/tenants', $signedIn->tokens->accessToken->reveal())
             ->assertOk()
             ->assertExactJson(['authorization' => self::TENANT, 'mfa' => self::TENANT]);
+    }
+
+    /**
+     * A session signed in through one tenant's SSO connection cannot switch
+     * into a tenant that does not trust it, though that tenant asks nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnSsoSessionSwitchingIntoATenantNotTrustingItsConnectionIsRefused(): void
+    {
+        $person = $this->createPerson();
+
+        $this->linkThroughFlow($person);
+
+        $handoff  = $this->handoff();
+        $context  = new SignInContext(self::client(), tenant: TenantSelection::of(self::TENANT));
+        $answer   = Iam::signIns()->redeem(self::GUARD, $this->connectionId, $handoff->code, $handoff->verifier, $context);
+        $signedIn = $answer instanceof SignInResult ? $answer->session : null;
+
+        self::assertNotNull($signedIn, 'The sign-in established no session.');
+
+        $switched = $this->switchTo($signedIn, self::OPEN_TENANT);
+
+        self::assertTrue($switched->isFailed());
+        self::assertSame(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $switched->reason);
+        self::assertSame('active', $this->stored($signedIn)->status);
+        self::assertSame(self::TENANT, $this->stored($signedIn)->tenant_id);
     }
 
     /**
