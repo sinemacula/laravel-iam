@@ -33,18 +33,12 @@ use SineMacula\Laravel\Iam\Mfa\Translation\SignIn;
 use SineMacula\Laravel\Iam\Sso\AdmittedRedemptions;
 use SineMacula\Laravel\Iam\Sso\ConnectionTrust;
 use SineMacula\Laravel\Iam\Sso\ExternalEvidencePolicyAdapter;
-use SineMacula\Laravel\Mfa\Assurance\Channel;
-use SineMacula\Laravel\Mfa\Assurance\DefaultCombinationPolicy;
-use SineMacula\Laravel\Mfa\Assurance\Evaluation;
 use SineMacula\Laravel\Mfa\Contracts\CombinationPolicy;
-use SineMacula\Laravel\Mfa\Enums\AssuranceLevel as MfaAssuranceLevel;
 use SineMacula\Laravel\Mfa\Enums\ChannelKind as MfaChannelKind;
 use SineMacula\Laravel\Mfa\Enums\ProofKind as MfaProofKind;
 use SineMacula\Laravel\Mfa\Enums\Purpose as MfaPurpose;
-use SineMacula\Laravel\Mfa\Enums\RequirementPart as MfaRequirementPart;
 use SineMacula\Laravel\Mfa\Facades\Mfa;
 use SineMacula\Laravel\Mfa\Proofs\Proof;
-use SineMacula\Laravel\Mfa\Requirements\Requirement as MfaRequirement;
 use SineMacula\Laravel\Sso\Connections\ConnectionService;
 use SineMacula\Laravel\Sso\Contracts\Enforcement;
 use SineMacula\Laravel\Sso\Contracts\EvidencePolicy;
@@ -61,6 +55,7 @@ use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Models\Person;
 use Tests\Fixtures\Resolvers\ClaimedTenant;
 use Tests\Fixtures\Sso\AcceptsTheProvidersContext;
+use Tests\Fixtures\Sso\JudgesMultifactorAlone;
 use Tests\Fixtures\Sso\Redemptions;
 use Tests\Fixtures\Sso\TrustsConnections;
 use Tests\TestCase;
@@ -644,8 +639,8 @@ final class ExternalEvidencePolicyAdapterTest extends TestCase
     }
 
     /**
-     * A sign-in through SSO is an unrestricted first factor, whether or not
-     * the provider's MFA is trusted.
+     * A sign-in through SSO is an unrestricted first factor, whether or not the
+     * provider's MFA is trusted.
      *
      * @return void
      *
@@ -668,17 +663,7 @@ final class ExternalEvidencePolicyAdapterTest extends TestCase
      */
     public function testAPolicyThatLeavesAPartUnjudgedThrows(): void
     {
-        $this->app?->instance(CombinationPolicy::class, new class implements CombinationPolicy {
-            public function accepts(Proof $firstFactor, Channel $factor): bool
-            {
-                return (new DefaultCombinationPolicy)->accepts($firstFactor, $factor);
-            }
-
-            public function evaluate(MfaRequirement $requirement, Proof ...$proofs): Evaluation
-            {
-                return new Evaluation(true, true, MfaAssuranceLevel::AAL2, false, false, ['mfa'], [MfaRequirementPart::MULTIFACTOR], []);
-            }
-        });
+        $this->app?->instance(CombinationPolicy::class, new JudgesMultifactorAlone);
 
         $this->expectException(\InvalidArgumentException::class);
 
