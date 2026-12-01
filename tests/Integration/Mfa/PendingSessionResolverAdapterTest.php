@@ -683,6 +683,17 @@ final class PendingSessionResolverAdapterTest extends TestCase
     }
 
     /**
+     * A request on a pending route that carries no pending credential.
+     *
+     * @return \Illuminate\Http\Request
+     */
+    #[\Override]
+    protected function requestWithMissingPendingCredential(): Request
+    {
+        return PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['code' => '123456']));
+    }
+
+    /**
      * A request carrying a pending session's credential, for MFA's contract
      * kit.
      *
