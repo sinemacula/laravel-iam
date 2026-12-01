@@ -25,6 +25,7 @@ use Tests\Concerns\RunsAtIsolationLevels;
 use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Audit\ActsBeforeCompleting;
 use Tests\Fixtures\Mfa\FactorChanges\Concerns\ArrangesFactorChanges;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\TestCase;
 
 /**
@@ -113,7 +114,7 @@ final class RefusedCompletionsTest extends TestCase
 
         DB::table(self::ENTRIES)->delete();
 
-        $caller = CallerContext::fromRequest(Request::create('/mfa/verify', 'POST', ['pending_credential' => $signIn->credential->reveal()]));
+        $caller = CallerContext::fromRequest(PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $signIn->credential->reveal()])));
         $result = Mfa::verify($caller, Submission::factor($factor->id, AuthenticatorApp::code($factor)), Purpose::SIGN_IN);
 
         self::assertFalse($result->isVerified());

@@ -16,7 +16,6 @@ use SineMacula\Laravel\Authentication\Facades\Auth;
 use SineMacula\Laravel\Authentication\Secrets\SecretResponse;
 use SineMacula\Laravel\Authentication\Sessions\SignInContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInResult;
-use SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException;
 use SineMacula\Laravel\Iam\Mfa\PendingCompletionAdapter;
 use SineMacula\Laravel\Iam\Mfa\PendingSessionResolverAdapter;
 use SineMacula\Laravel\Mfa\Context\CallerContext;
@@ -124,8 +123,29 @@ final class ExamplePendingRoutesTest extends TestCase
     }
 
     /**
+     * A bearer route serves its caller whatever pending credential the body
+     * carries, since it does not declare one.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testABearerRouteIgnoresAPendingCredentialInTheBody(): void
+    {
+        $person     = $this->createPerson();
+        $factor     = $this->deliveredFactor($person, 'email');
+        $credential = $this->signInPending($person);
+        $token      = $this->complete($credential, $factor->id, $person->email)->json('access_token');
+
+        self::assertIsString($token);
+
+        $this->send(self::PROFILE, ['pending_credential' => $credential], $token)->assertOk()->assertExactJson(['id' => $person->getKey()]);
+        $this->send(self::PROFILE, ['pending_credential' => 'not-a-pending-credential'], $token)->assertOk();
+    }
+
+    /**
      * Once the sign-in completes its pending credential names no live pending
-     * session, so the pending routes refuse it rather than serve anyone, and no
+     * session, so the pending routes refuse it as unauthenticated, and no
      * further code is sent.
      *
      * @param  ?string  $level
@@ -146,14 +166,12 @@ final class ExamplePendingRoutesTest extends TestCase
 
         $sent = $this->send(self::CODES, ['pending_credential' => $credential, 'factor' => $factor->id]);
 
-        $sent->assertServerError();
-        self::assertInstanceOf(UnresolvedReferenceException::class, $sent->exception);
+        $sent->assertUnauthorized();
         self::assertSame(0, $this->queuedDeliveries());
 
         $verified = $this->send(self::VERIFICATIONS, ['pending_credential' => $credential, 'factor' => $factor->id, 'challenge' => 'any', 'code' => '000000']);
 
-        $verified->assertServerError();
-        self::assertInstanceOf(UnresolvedReferenceException::class, $verified->exception);
+        $verified->assertUnauthorized();
     }
 
     /**

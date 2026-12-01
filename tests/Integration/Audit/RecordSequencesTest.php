@@ -33,6 +33,7 @@ use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Mfa\Codes\Concerns\ArrangesDeliveredFactors;
 use Tests\Fixtures\Mfa\Codes\Concerns\DeliversFactorCodes;
 use Tests\Fixtures\Mfa\FactorChanges\Concerns\ArrangesFactorChanges;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\Fixtures\Models\Person;
 use Tests\TestCase;
 
@@ -256,7 +257,7 @@ final class RecordSequencesTest extends TestCase
         self::assertNotNull($result->credential);
 
         $server = ['REMOTE_ADDR' => self::CLIENT_IP, 'HTTP_USER_AGENT' => self::CLIENT_AGENT];
-        $caller = self::servedCaller(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()], server: $server));
+        $caller = self::servedCaller(PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()], server: $server)));
         $sent   = Mfa::sendCode($caller, $factor->id, Purpose::SIGN_IN);
 
         self::assertTrue($sent->wasSent(), (string) $sent->reason?->value);

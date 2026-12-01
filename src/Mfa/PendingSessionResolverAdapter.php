@@ -4,14 +4,16 @@ declare(strict_types = 1);
 
 namespace SineMacula\Laravel\Iam\Mfa;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
+use SineMacula\Laravel\Authentication\Callers\DeclaredCredential;
+use SineMacula\Laravel\Authentication\Callers\Enums\CallerCredential;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind;
 use SineMacula\Laravel\Authentication\Proofs\RecordedProof;
 use SineMacula\Laravel\Authentication\Requirements\RequirementSubject;
 use SineMacula\Laravel\Authentication\Secrets\Secret;
 use SineMacula\Laravel\Authentication\Sessions\PendingCredential;
 use SineMacula\Laravel\Authentication\Sessions\PendingSession;
-use SineMacula\Laravel\Iam\Exceptions\Enums\ReferenceKind;
 use SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException;
 use SineMacula\Laravel\Iam\Mfa\Translation\ChangeTranslator;
 use SineMacula\Laravel\Iam\Mfa\Translation\ProofTranslator;
@@ -58,13 +60,14 @@ final readonly class PendingSessionResolverAdapter implements PendingSessionReso
     ) {}
 
     /**
-     * The pending sign-in the request's credential names on the guard.
+     * The pending sign-in the request's credential names on the guard, read
+     * only on a route that declares a pending credential.
      *
      * @param  \Illuminate\Http\Request  $request
      * @param  string  $guard
      * @return ?\SineMacula\Laravel\Mfa\Context\PendingContext
      *
-     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     * @throws \Illuminate\Auth\AuthenticationException
      * @throws \InvalidArgumentException
      * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
      * @throws \Throwable
@@ -72,18 +75,17 @@ final readonly class PendingSessionResolverAdapter implements PendingSessionReso
     #[\Override]
     public function fromRequest(Request $request, string $guard): ?PendingContext
     {
-        $credential = PendingCredential::extract($request);
-
-        if ($credential === null) {
+        if (DeclaredCredential::of($request)->credential !== CallerCredential::PENDING) {
             return null;
         }
 
-        if (!$credential instanceof Secret) {
-            throw self::unresolved($guard);
-        }
+        $credential = PendingCredential::extract($request);
+        $presented  = $credential instanceof Secret ? $credential->reveal() : null;
+        $pending    = $presented === null ? null : $this->sessions->sessions($guard)->pending($presented);
 
-        $presented = $credential->reveal();
-        $pending   = $this->sessions->sessions($guard)->pending($presented) ?? throw self::unresolved($guard);
+        if ($presented === null || $pending === null) {
+            throw new AuthenticationException(guards: [$guard]);
+        }
 
         return $this->context($pending, $presented);
     }
@@ -191,19 +193,5 @@ final readonly class PendingSessionResolverAdapter implements PendingSessionReso
             array_map(fn (RecordedProof $proof) => $this->proofs->toMfa($proof, $signIn, $trust), array_reverse($further)),
             $credential,
         );
-    }
-
-    /**
-     * The refusal of a credential naming no live pending session of the guard.
-     *
-     * @param  string  $guard
-     * @return \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
-     */
-    private static function unresolved(string $guard): UnresolvedReferenceException
-    {
-        $message = 'The request\'s pending credential names no live pending session of the guard [%s] that may still activate,'
-            . ' so the request is refused rather than served as anyone.';
-
-        return new UnresolvedReferenceException(sprintf($message, $guard), ReferenceKind::SESSION, $guard);
     }
 }
