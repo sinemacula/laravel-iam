@@ -59,6 +59,10 @@ final readonly class RequirementTranslator
             $translated = $translated->withPhishingResistance($requirement->phishingResistance->maxAgeSeconds);
         }
 
+        if ($requirement->unrestricted !== null) {
+            $translated = $translated->withUnrestricted($requirement->unrestricted->maxAgeSeconds);
+        }
+
         return $translated;
     }
 
@@ -200,6 +204,7 @@ final readonly class RequirementTranslator
             MfaRequirementPart::MULTIFACTOR             => RequirementKind::MULTIFACTOR,
             MfaRequirementPart::MINIMUM_LEVEL           => RequirementKind::MINIMUM_LEVEL,
             MfaRequirementPart::PHISHING_RESISTANCE     => RequirementKind::PHISHING_RESISTANCE,
+            MfaRequirementPart::UNRESTRICTED            => RequirementKind::UNRESTRICTED,
         };
     }
 
@@ -216,6 +221,7 @@ final readonly class RequirementTranslator
             RequirementKind::MULTIFACTOR             => MfaRequirementPart::MULTIFACTOR,
             RequirementKind::MINIMUM_LEVEL           => MfaRequirementPart::MINIMUM_LEVEL,
             RequirementKind::PHISHING_RESISTANCE     => MfaRequirementPart::PHISHING_RESISTANCE,
+            RequirementKind::UNRESTRICTED            => MfaRequirementPart::UNRESTRICTED,
         };
     }
 
@@ -238,6 +244,7 @@ final readonly class RequirementTranslator
             $part(MfaRequirementPart::MULTIFACTOR),
             $level === null ? null : new LevelRequirement($level, $maxAge(MfaRequirementPart::MINIMUM_LEVEL)),
             $part(MfaRequirementPart::PHISHING_RESISTANCE),
+            $part(MfaRequirementPart::UNRESTRICTED),
         );
     }
 }

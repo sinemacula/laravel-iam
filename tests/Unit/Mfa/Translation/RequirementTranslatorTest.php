@@ -66,14 +66,25 @@ final class RequirementTranslatorTest extends TestCase
             MfaRequirement::none()->withPhishingResistance(900),
         ];
 
+        yield 'unrestricted' => [
+            new AuthenticationRequirement(unrestricted: new AuthenticationRequirementPart(600)),
+            MfaRequirement::none()->withUnrestricted(600),
+        ];
+
+        yield 'unrestricted of any age' => [
+            new AuthenticationRequirement(unrestricted: new AuthenticationRequirementPart),
+            MfaRequirement::none()->withUnrestricted(),
+        ];
+
         yield 'every part' => [
             new AuthenticationRequirement(
                 new AuthenticationRequirementPart(60),
                 new AuthenticationRequirementPart(120),
                 new LevelRequirement(AuthenticationLevel::AAL1, 180),
                 new AuthenticationRequirementPart(240),
+                new AuthenticationRequirementPart(300),
             ),
-            MfaRequirement::none()->withAdditionalVerification(60)->withMultifactor(120)->withMinimumLevel(MfaLevel::AAL1, 180)->withPhishingResistance(240),
+            MfaRequirement::none()->withAdditionalVerification(60)->withMultifactor(120)->withMinimumLevel(MfaLevel::AAL1, 180)->withPhishingResistance(240)->withUnrestricted(300),
         ];
     }
 
@@ -166,6 +177,8 @@ final class RequirementTranslatorTest extends TestCase
         yield 'minimum level' => [MfaRequirementPart::MINIMUM_LEVEL, RequirementKind::MINIMUM_LEVEL];
 
         yield 'phishing resistance' => [MfaRequirementPart::PHISHING_RESISTANCE, RequirementKind::PHISHING_RESISTANCE];
+
+        yield 'unrestricted' => [MfaRequirementPart::UNRESTRICTED, RequirementKind::UNRESTRICTED];
     }
 
     /**
@@ -295,6 +308,11 @@ final class RequirementTranslatorTest extends TestCase
         yield 'longer than a day' => [
             MfaRequirement::none()->withPhishingResistance(172800),
             new AuthenticationRequirement(phishingResistance: new AuthenticationRequirementPart(86400)),
+        ];
+
+        yield 'unrestricted with no maximum age' => [
+            MfaRequirement::none()->withUnrestricted(),
+            new AuthenticationRequirement(unrestricted: new AuthenticationRequirementPart(86400)),
         ];
     }
 

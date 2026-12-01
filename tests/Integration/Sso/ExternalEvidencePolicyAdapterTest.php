@@ -55,6 +55,7 @@ use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Models\Person;
 use Tests\Fixtures\Resolvers\ClaimedTenant;
 use Tests\Fixtures\Sso\AcceptsTheProvidersContext;
+use Tests\Fixtures\Sso\JudgesMultifactorAlone;
 use Tests\Fixtures\Sso\Redemptions;
 use Tests\Fixtures\Sso\TrustsConnections;
 use Tests\TestCase;
@@ -635,6 +636,38 @@ final class ExternalEvidencePolicyAdapterTest extends TestCase
 
         self::assertFalse($this->adapter()->meets($this->evidence(), self::multifactor(), $subject)->isMet());
         self::assertSame(0, $queries);
+    }
+
+    /**
+     * A sign-in through SSO is an unrestricted first factor, whether or not the
+     * provider's MFA is trusted.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testASsoSignInIsUnrestricted(): void
+    {
+        $this->admitWith($this->accepted());
+
+        self::assertTrue($this->adapter()->accepts($this->evidence(), new Requirement(unrestricted: new RequirementPart), $this->subject()));
+    }
+
+    /**
+     * A combination policy that leaves an asked part unjudged throws rather
+     * than passing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAPolicyThatLeavesAPartUnjudgedThrows(): void
+    {
+        $this->app?->instance(CombinationPolicy::class, new JudgesMultifactorAlone);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->adapter()->meets($this->evidence(), new Requirement(multifactor: new RequirementPart, unrestricted: new RequirementPart), $this->subject());
     }
 
     /**

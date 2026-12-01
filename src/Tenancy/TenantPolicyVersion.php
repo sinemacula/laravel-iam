@@ -72,6 +72,7 @@ final readonly class TenantPolicyVersion
             'multifactor'             => self::part($requirement->multifactor),
             'minimum_level'           => $level === null ? null : ['level' => $level->level->value, 'max_age' => $level->maxAgeSeconds],
             'phishing_resistance'     => self::part($requirement->phishingResistance),
+            'unrestricted'            => self::part($requirement->unrestricted),
         ];
     }
 
