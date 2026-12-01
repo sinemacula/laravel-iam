@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \SineMacula\Laravel\Iam\Sso\ReauthenticationRedemption reauthentications()
  * @method static \SineMacula\Laravel\Iam\Sso\LinkRedemption links()
  * @method static \SineMacula\Laravel\Iam\Sso\Callers callers()
+ * @method static ?\SineMacula\Laravel\Mfa\Context\CallerContext pendingCaller(string $guard, \SineMacula\Laravel\Authentication\Secrets\Secret $credential, ?\SineMacula\Laravel\Mfa\Context\ClientContext $client = null)
  * @method static \SineMacula\Laravel\Iam\Tenancy\TenantPolicyChanges tenantPolicies()
  * @method static \SineMacula\Laravel\Iam\Tenancy\TreeChanges treeChanges()
  * @method static \SineMacula\Laravel\Iam\Tenancy\ScopeWidenings scopeWidenings()

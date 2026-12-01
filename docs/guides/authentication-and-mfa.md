@@ -69,6 +69,17 @@ $result = Auth::sessions('api')->signIn(
 $result->isPending(); // true while MFA still requires a further factor
 ```
 
+To answer the sign-in with the factors MFA offers, build MFA's caller from the pending credential the result carries:
+
+```php
+use SineMacula\Laravel\Iam\Facades\Iam;
+use SineMacula\Laravel\Mfa\Context\ClientContext;
+use SineMacula\Laravel\Mfa\Facades\Mfa;
+
+$caller  = Iam::pendingCaller('api', $result->credential, ClientContext::fromRequest($request));
+$offered = $caller === null ? [] : Mfa::offeredFactors($caller);
+```
+
 The client then verifies the factor with its pending credential, on a route that declares it. MFA reads the pending
 session through the package's resolver, verifies, and the completion activates the session as MFA's last write:
 
