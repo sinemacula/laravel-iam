@@ -72,10 +72,10 @@ final class TenantPolicyQueryBudgetTest extends PerformanceContractTestCase
     public function testAPasswordSignInWithNothingOn(): void
     {
         // Reads: person, MFA's three, the session's three proofs and
-        // provenance, and the guard's person; the policy reads nothing. Writes:
-        // attempt counters, the session and its first proof.
+        // provenance, the guard's person, and the policy's session connection.
+        // Writes: attempt counters, the session and its first proof.
         $person = $this->createPerson();
-        $answer = $this->assertQueryBudget(8, 11, fn (): SignInResult => $this->signInWithPassword($person), begins: 1, commits: 1);
+        $answer = $this->assertQueryBudget(9, 11, fn (): SignInResult => $this->signInWithPassword($person), begins: 1, commits: 1);
 
         self::assertTrue($answer->isSignedIn());
     }
@@ -92,9 +92,9 @@ final class TenantPolicyQueryBudgetTest extends PerformanceContractTestCase
         ScriptedTenantRequirement::bind($this->app)->require(self::TENANT, MfaRequirement::none()->withMultifactor());
 
         // As with nothing on, less the context's proofs, plus MFA's generation
-        // read; the fake reads nothing. Writes: counters, session, first proof.
+        // read. Writes: counters, session, first proof.
         $person = $this->createPerson();
-        $answer = $this->assertQueryBudget(8, 8, fn (): SignInResult => $this->signInWithPassword($person), begins: 1, commits: 1);
+        $answer = $this->assertQueryBudget(9, 8, fn (): SignInResult => $this->signInWithPassword($person), begins: 1, commits: 1);
 
         self::assertFalse($answer->isFailed());
     }
@@ -131,11 +131,11 @@ final class TenantPolicyQueryBudgetTest extends PerformanceContractTestCase
     public function testARefreshWithNothingOn(): void
     {
         // Reads: counters, the session, then under its guard the session,
-        // person and proofs; the policy reads nothing. Writes: the guard and
-        // rotation.
+        // person and proofs, and the policy's session connection and its
+        // tenant. Writes: the guard and rotation.
         $token   = $this->refreshTokenOf($this->redeemInTenant());
         $refresh = fn (): RefreshResult => $this->sessions()->refresh(PresentedRefreshToken::fromBody($token), self::client());
-        $answer  = $this->assertQueryBudget(5, 2, $refresh, begins: 1, commits: 1);
+        $answer  = $this->assertQueryBudget(7, 2, $refresh, begins: 1, commits: 1);
 
         self::assertFalse($answer->isFailed());
     }

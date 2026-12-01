@@ -28,7 +28,7 @@ use SineMacula\Laravel\Sso\Enforcement\DatabaseEnforcement;
 use SineMacula\Laravel\Sso\Enforcement\EnforcementPolicy;
 use SineMacula\Laravel\Sso\Events\ExemptionUsed;
 use Tests\Concerns\CountsLockingReads;
-use Tests\Concerns\MigratesMembers;
+use Tests\Concerns\MigratesSso;
 use Tests\Concerns\RunsAtIsolationLevels;
 use Tests\Concerns\SignsInPeople;
 use Tests\Concerns\SignsInThroughLinks;
@@ -52,7 +52,7 @@ use Tests\TestCase;
 #[CoversClass(TenantAuthenticationPolicyAdapter::class)]
 final class TenantAuthenticationPolicyAdapterTest extends TestCase
 {
-    use CountsLockingReads, MigratesMembers, RunsAtIsolationLevels, SignsInPeople, SignsInThroughLinks;
+    use CountsLockingReads, MigratesSso, RunsAtIsolationLevels, SignsInPeople, SignsInThroughLinks;
 
     /** @var string A connection of the tenant's no rule here names. */
     private const string OTHER_CONNECTION = 'connection-9';
@@ -93,11 +93,12 @@ final class TenantAuthenticationPolicyAdapterTest extends TestCase
     }
 
     /**
-     * With nothing on nothing is required or read.
+     * With nothing on nothing is required, and only the session's connection
+     * and its tenant are read.
      *
      * @return void
      */
-    public function testWithNothingOnNothingIsRequiredAndNothingRead(): void
+    public function testWithNothingOnNothingIsRequiredAndOnlyTheConnectionRead(): void
     {
         $this->app?->instance(Enforcement::class, $this->app->make(DatabaseEnforcement::class));
 
@@ -107,7 +108,8 @@ final class TenantAuthenticationPolicyAdapterTest extends TestCase
 
         $requirement = $this->ask($person, $session);
 
-        self::assertSame(0, $queries);
+        // The session and its provenance for the connection, then its owner.
+        self::assertSame(3, $queries);
         self::assertNull($requirement->connections);
         self::assertTrue($requirement->factor->isEmpty());
         self::assertNotNull($requirement->version);
@@ -290,11 +292,11 @@ final class TenantAuthenticationPolicyAdapterTest extends TestCase
     }
 
     /**
-     * The connection is asked for only when the rule requires one.
+     * The connection is asked for once, whether or not the rule requires one.
      *
      * @return void
      */
-    public function testTheConnectionIsAskedForOnlyWhenTheRuleRequiresOne(): void
+    public function testTheConnectionIsAskedForOnce(): void
     {
         $asked      = new \ArrayObject;
         $person     = $this->createPerson();
@@ -312,12 +314,52 @@ final class TenantAuthenticationPolicyAdapterTest extends TestCase
         };
 
         self::assertNull($ask()->connections);
-        self::assertCount(0, $asked);
+        self::assertCount(1, $asked);
 
         $this->enforcement()->requireThrough([self::SSO_CONNECTION]);
 
         self::assertSame([self::SSO_CONNECTION], $ask()->connections);
-        self::assertCount(1, $asked);
+        self::assertCount(2, $asked);
+    }
+
+    /**
+     * A session through a connection the tenant does not trust has its first
+     * factor refused, a local one accepted, and an enforced rule's connections
+     * judged first.
+     *
+     * @return void
+     */
+    public function testOnlyAConnectionTheTenantTrustsIsAcceptedAsTheFirstFactor(): void
+    {
+        $person = $this->createPerson();
+
+        self::assertFalse($this->askThrough($person, null, self::OTHER_CONNECTION)->acceptsFirstFactor);
+        self::assertTrue($this->askThrough($person, null, null)->acceptsFirstFactor);
+
+        $this->enforcement()->requireThrough([self::SSO_CONNECTION]);
+
+        self::assertSame([self::SSO_CONNECTION], $this->askThrough($person, null, self::OTHER_CONNECTION)->connections);
+        self::assertTrue($this->askThrough($person, null, self::SSO_CONNECTION)->acceptsFirstFactor);
+    }
+
+    /**
+     * An exempt identity through a connection the tenant does not trust needs
+     * no connection but has its first factor refused.
+     *
+     * @return void
+     */
+    public function testAnExemptIdentityThroughAnUntrustedConnectionIsNotAccepted(): void
+    {
+        $this->enforcement()->requireThrough([self::SSO_CONNECTION]);
+
+        $person = $this->createPerson();
+
+        $this->exemptions()->exempt(self::referenceOf($person));
+
+        $requirement = $this->askThrough($person, null, self::OTHER_CONNECTION);
+
+        self::assertNull($requirement->connections);
+        self::assertFalse($requirement->acceptsFirstFactor);
     }
 
     /**

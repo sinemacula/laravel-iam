@@ -7,7 +7,6 @@ namespace Tests\Integration\Sso;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +31,7 @@ use SineMacula\Laravel\Authentication\Requirements\RequirementSubject;
 use SineMacula\Laravel\Authentication\Sessions\SignInContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInResult;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
+use SineMacula\Laravel\Iam\Exceptions\ExternalSignInRefusedException;
 use SineMacula\Laravel\Iam\Facades\Iam;
 use SineMacula\Laravel\Iam\Mfa\AdditionalFactorPolicyAdapter;
 use SineMacula\Laravel\Iam\Mfa\ProofStoreAdapter;
@@ -42,16 +42,12 @@ use SineMacula\Laravel\Iam\Mfa\Translation\ProviderTrust;
 use SineMacula\Laravel\Iam\Mfa\Translation\SignIn;
 use SineMacula\Laravel\Iam\Sso\ConnectionTrust;
 use SineMacula\Laravel\Iam\Tenancy\TenantAuthenticationPolicyAdapter;
-use SineMacula\Laravel\Mfa\Context\CallerContext;
 use SineMacula\Laravel\Mfa\Contracts\CombinationPolicy;
 use SineMacula\Laravel\Mfa\Enums\ChannelKind as MfaChannelKind;
 use SineMacula\Laravel\Mfa\Enums\ProofKind as MfaProofKind;
 use SineMacula\Laravel\Mfa\Facades\Mfa;
-use SineMacula\Laravel\Mfa\Models\Factor;
 use SineMacula\Laravel\Mfa\Proofs\ProofOwner;
 use SineMacula\Laravel\Mfa\Requirements\Requirement as MfaRequirement;
-use SineMacula\Laravel\Mfa\Testing\AuthenticatorApp;
-use SineMacula\Laravel\Mfa\Verification\Submission;
 use SineMacula\Laravel\Sso\Contracts\EvidencePolicy;
 use SineMacula\Laravel\Sso\Testing\Oidc\FakeIdToken;
 use Tests\Concerns\MigratesSso;
@@ -211,14 +207,13 @@ final class ProviderTrustTest extends TestCase
     }
 
     /**
-     * Only a tenant that trusts the connection credits its provider's evidence;
-     * another tenant's sign-in completes once a factor of MFA's is verified.
+     * Only a tenant that trusts the connection accepts a sign-in through it.
      *
      * @return void
      *
      * @throws \Throwable
      */
-    public function testOnlyATenantThatTrustsTheConnectionCreditsItsEvidence(): void
+    public function testOnlyATenantThatTrustsTheConnectionAcceptsASignInThroughIt(): void
     {
         $this->app?->instance(EvidencePolicy::class, new AcceptsTheProvidersContext);
         $this->app?->instance(TenantResolver::class, new OpenTenancy);
@@ -232,19 +227,12 @@ final class ProviderTrustTest extends TestCase
 
         $this->linkThroughFlow($this->person);
 
-        $factor = $this->confirmedFactor();
-
         self::assertTrue($this->redeemIn(self::TENANT)->isSignedIn());
 
-        $pending    = $this->redeemIn(self::OTHER_TENANT);
-        $credential = $pending->credential?->reveal() ?? self::fail('The sign-in is not pending.');
-        $request    = Request::create('/', 'POST', ['pending_credential' => $credential]);
-        $completion = Mfa::verify(CallerContext::fromRequest($request), Submission::factor($factor->getKey(), AuthenticatorApp::code($factor)))->completion();
+        $this->expectException(ExternalSignInRefusedException::class);
+        $this->expectExceptionMessage('[first_factor_not_accepted]');
 
-        self::assertEquals(new Requirement(new RequirementPart), $pending->pending?->requirement);
-        self::assertInstanceOf(SignInResult::class, $completion);
-        self::assertTrue($completion->isSignedIn(), (string) $completion->reason?->value);
-        self::assertSame(self::OTHER_TENANT, $completion->session?->record->getTenantId());
+        $this->redeemIn(self::OTHER_TENANT);
     }
 
     /**
@@ -301,23 +289,6 @@ final class ProviderTrustTest extends TestCase
         self::assertInstanceOf(SignInResult::class, $answer);
 
         return $answer;
-    }
-
-    /**
-     * A confirmed TOTP factor of the person's on the application.
-     *
-     * @return \SineMacula\Laravel\Mfa\Models\Factor
-     */
-    private function confirmedFactor(): Factor
-    {
-        return Factor::query()->create([
-            ...AuthenticatorApp::FACTOR,
-            'authenticatable_type' => $this->person->getMorphClass(),
-            'authenticatable_id'   => ProofOwner::of($this->person)->key,
-            'status'               => 'confirmed',
-            'confirmed_at'         => CarbonImmutable::now(),
-            'application'          => self::GUARD,
-        ]);
     }
 
     /**

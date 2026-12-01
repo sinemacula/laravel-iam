@@ -88,6 +88,9 @@ $this->actingAsCaller($user, session: CallerSession::throughSso(new Provenance(
 )));
 ```
 
+Acting in a tenant, the connection must be one the tenant trusts, one of its own or one its enforcement names, as in
+production: create it for that tenant first, or the sign-in is refused as `first_factor_not_accepted`.
+
 The guard must allow the session's method (`external_provider`, through SSO), and the sign-in must activate the
 identity acted as. One refused, still pending, or signed in as another identity, throws a `LogicException` naming the
 reason, and whatever it wrote is rolled back, so a test never acts on, or leaves behind, a session it did not mean to.

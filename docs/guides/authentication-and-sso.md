@@ -203,6 +203,12 @@ your MFA `TenantRequirement` together, with a version that changes whenever any 
 through a connection the tenant's rule accepts meets it; an exempt identity's session is answered without one; any
 other is refused as `sso_required`, or owes a further factor.
 
+A session whose first factor came through a connection the tenant does not trust, neither one of its own nor one its
+enforcement names, is refused as `first_factor_not_accepted`, even where the tenant asks nothing else: on sign-in, on a
+switch into the tenant and on every later judgement. Another tenant's administrator controls what that connection
+reports, so the person signs in again with a method the tenant accepts. A tenant accepts another tenant's connection
+only by naming it in its enforcement.
+
 SSO revokes only for a change of its own rules. Whenever your `EnforcementExemption` grants or withdraws an identity's
 exemption, report it for every tenant concerned, inside the transaction that writes it:
 

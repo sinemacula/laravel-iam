@@ -18,11 +18,11 @@ use SineMacula\Laravel\Authentication\Contracts\TenantResolver;
 use SineMacula\Laravel\Authentication\Events\Enums\FailureReason;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
 use SineMacula\Laravel\Authentication\Requirements\Requirement;
-use SineMacula\Laravel\Authentication\Sessions\AccessTokenResult;
 use SineMacula\Laravel\Authentication\Sessions\SignInContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInResult;
 use SineMacula\Laravel\Authentication\Tenancy\TenantRequirement;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
+use SineMacula\Laravel\Iam\Exceptions\ExternalSignInRefusedException;
 use SineMacula\Laravel\Iam\Facades\Iam;
 use SineMacula\Laravel\Iam\Sso\SessionRevocationAdapter;
 use SineMacula\Laravel\Iam\Tenancy\TenantAuthenticationPolicyAdapter;
@@ -34,7 +34,6 @@ use SineMacula\Laravel\Sso\Enforcement\EnforcementResult;
 use SineMacula\Laravel\Sso\Enforcement\EnforcementService;
 use SineMacula\Laravel\Sso\Events\EnforcementChanged;
 use SineMacula\Laravel\Sso\Events\ExemptionUsed;
-use SineMacula\Laravel\Sso\Flows\Enums\Purpose;
 use SineMacula\Laravel\Sso\Handoffs\RedemptionResult;
 use Tests\Concerns\CountsLockingReads;
 use Tests\Concerns\MigratesSso;
@@ -121,7 +120,7 @@ final class EnforcementThroughTenantPolicyTest extends TestCase
         self::assertSame($judged, $provenance->policy_version);
         self::assertSame($judged, $policy->version);
         self::assertSame(self::TENANT, $session->getTenantId());
-        self::assertSame(TenantPolicyVersion::of($policy, null, new Requirement), $this->stored($session)->getTenantPolicyVersion());
+        self::assertSame(TenantPolicyVersion::of($policy, null, new Requirement, true), $this->stored($session)->getTenantPolicyVersion());
         Event::assertNotDispatched(ExemptionUsed::class);
     }
 
@@ -179,7 +178,8 @@ final class EnforcementThroughTenantPolicyTest extends TestCase
     }
 
     /**
-     * An exempt redemption reports the exemption with its client.
+     * An exempt person's redemption through another tenant's connection is
+     * refused, and reports no exemption.
      *
      * @param  ?string  $level
      * @return void
@@ -187,7 +187,7 @@ final class EnforcementThroughTenantPolicyTest extends TestCase
      * @throws \Throwable
      */
     #[DataProvider('provideEveryIsolationLevel')]
-    public function testAnExemptRedemptionReportsTheExemptionWithItsClient(?string $level): void
+    public function testAnExemptRedemptionThroughAnUntrustedConnectionIsRefused(?string $level): void
     {
         self::runAtIsolationLevel($level);
 
@@ -199,34 +199,20 @@ final class EnforcementThroughTenantPolicyTest extends TestCase
 
         DB::table('sso_connections')->where('id', $foreign)->update(['has_completed_sign_in' => true]);
 
-        $version = $this->versionOf($this->enforcement()->update($tenant, true, [$foreign], self::ssoClient()));
-
+        $this->enforcement()->update($tenant, true, [$foreign], self::ssoClient());
         $this->exemptions()->exempt(self::referenceOf($person));
 
         $handoff = $this->handoff();
         $context = new SignInContext(new ClientContext('203.0.113.7', 'signing-in-agent'), tenant: TenantSelection::of($tenant));
-        $session = $this->signedIn(Iam::signIns()->redeem(self::GUARD, $this->connectionId, $handoff->code, $handoff->verifier, $context));
 
-        self::assertSame($tenant, $session->getTenantId());
-        Event::assertDispatchedTimes(ExemptionUsed::class, 1);
-        Event::assertDispatched(ExemptionUsed::class, static fn (ExemptionUsed $event): bool => $event->enforcementVersion === $version
-            && $event->context->tenantId                                                                                   === $tenant
-            && $event->context->sessionId                                                                                  === null
-            && $event->context->ip                                                                                         === '203.0.113.7'
-            && $event->context->userAgent                                                                                  === 'signing-in-agent');
+        $this->expectException(ExternalSignInRefusedException::class);
+        $this->expectExceptionMessage('[first_factor_not_accepted]');
 
-        $handoff = $this->handoff(Purpose::REAUTHENTICATE, $person, self::keyOf($session));
-        $token   = Iam::reauthentications()->redeem(self::GUARD, $this->connectionId, $handoff->code, $handoff->verifier, new ClientContext('198.51.100.9', 'renewing-agent'));
-
-        self::assertInstanceOf(AccessTokenResult::class, $token);
-        self::assertFalse($token->isFailed(), (string) $token->reason?->value);
-        Event::assertDispatchedTimes(ExemptionUsed::class, 2);
-        Event::assertDispatched(ExemptionUsed::class, static fn (ExemptionUsed $event): bool => $event->context->sessionId === self::keyOf($session)
-            && $event->context->ip                                                                                         === '198.51.100.9'
-            && $event->context->userAgent                                                                                  === 'renewing-agent');
-
-        self::assertSame(0, $this->sessions()->tenantPolicyChanged(new ClaimedTenant($tenant)));
-        Event::assertDispatchedTimes(ExemptionUsed::class, 2);
+        try {
+            Iam::signIns()->redeem(self::GUARD, $this->connectionId, $handoff->code, $handoff->verifier, $context);
+        } finally {
+            Event::assertNotDispatched(ExemptionUsed::class);
+        }
     }
 
     /**
