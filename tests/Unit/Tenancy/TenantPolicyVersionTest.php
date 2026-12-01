@@ -162,8 +162,12 @@ final class TenantPolicyVersionTest extends TestCase
      *
      * @throws \JsonException
      */
-    private static function versionOf(?EnforcementPolicy $policy = null, ?ExemptionOutcome $exemption = null, ?Requirement $requirement = null, bool $acceptsFirstFactor = true): string
-    {
+    private static function versionOf(
+        ?EnforcementPolicy $policy = null,
+        ?ExemptionOutcome $exemption = null,
+        ?Requirement $requirement = null,
+        bool $acceptsFirstFactor = true,
+    ): string {
         return TenantPolicyVersion::of($policy ?? self::required(), $exemption, $requirement ?? self::requirement(), $acceptsFirstFactor);
     }
 

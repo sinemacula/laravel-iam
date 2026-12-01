@@ -117,7 +117,7 @@ final readonly class TenantAuthenticationPolicyAdapter implements TenantAuthenti
 
         $gate = $this->container->make(ExemptionGate::class);
 
-        // Only an admitted call the tenant does not refuse reports its exemption.
+        // Only an admitted call the tenant accepts reports its exemption.
         return $context->rejudging || !$accepted
             ? $gate->judge($policy, $context->application, $identity)
             : $gate->admit($policy, $context->application, $identity, $client, $sessionId);
