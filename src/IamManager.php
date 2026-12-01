@@ -6,6 +6,8 @@ namespace SineMacula\Laravel\Iam;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Container\Container;
+use SineMacula\Laravel\Authentication\Secrets\Secret;
+use SineMacula\Laravel\Iam\Mfa\PendingSessionResolverAdapter;
 use SineMacula\Laravel\Iam\Scheduling\IamSchedule;
 use SineMacula\Laravel\Iam\Sso\Callers;
 use SineMacula\Laravel\Iam\Sso\LinkRedemption;
@@ -16,6 +18,8 @@ use SineMacula\Laravel\Iam\Tenancy\TenantPolicyChanges;
 use SineMacula\Laravel\Iam\Tenancy\TreeChanges;
 use SineMacula\Laravel\Iam\Transactions\CrossMemberTransaction;
 use SineMacula\Laravel\Iam\Workers\WorkerReset;
+use SineMacula\Laravel\Mfa\Context\CallerContext;
+use SineMacula\Laravel\Mfa\Context\ClientContext;
 
 /**
  * The services an application calls through the `Iam` facade.
@@ -93,6 +97,27 @@ final readonly class IamManager
     public function callers(): Callers
     {
         return self::container()->make(Callers::class);
+    }
+
+    /**
+     * MFA's caller for the pending sign-in the credential names on the guard,
+     * or `null` when it names none that may still activate.
+     *
+     * @param  string  $guard
+     * @param  \SineMacula\Laravel\Authentication\Secrets\Secret  $credential
+     * @param  ?\SineMacula\Laravel\Mfa\Context\ClientContext  $client
+     * @return ?\SineMacula\Laravel\Mfa\Context\CallerContext
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     * @throws \InvalidArgumentException
+     * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
+     * @throws \Throwable
+     */
+    public function pendingCaller(string $guard, Secret $credential, ?ClientContext $client = null): ?CallerContext
+    {
+        $pending = self::container()->make(PendingSessionResolverAdapter::class)->fromCredential($guard, $credential->reveal());
+
+        return $pending === null ? null : CallerContext::forPending($pending, $client);
     }
 
     /**
