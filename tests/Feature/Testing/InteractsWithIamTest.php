@@ -59,7 +59,7 @@ use SineMacula\Laravel\Mfa\Testing\LevelEvidence;
 use SineMacula\Laravel\Sso\Sessions\AuthenticationContext;
 use SineMacula\Laravel\Sso\Sessions\Enums\ContextKey;
 use SineMacula\Laravel\Sso\Sessions\Provenance;
-use Tests\Concerns\MigratesMembers;
+use Tests\Concerns\MigratesSso;
 use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Models\Machine;
 use Tests\Fixtures\Models\Person;
@@ -87,7 +87,7 @@ use Tests\TestCase;
 #[CoversTrait(InteractsWithIam::class)]
 final class InteractsWithIamTest extends TestCase
 {
-    use InteractsWithIam, InteractsWithMfa, MigratesMembers, SignsInPeople;
+    use InteractsWithIam, InteractsWithMfa, MigratesSso, SignsInPeople;
 
     /** @var string The route MFA's gate lets a session through at AAL2. */
     private const string AAL2_ROUTE = '/verified/aal2';
@@ -760,6 +760,18 @@ final class InteractsWithIamTest extends TestCase
     public function testEveryPartComposesOnOneSession(): void
     {
         $this->openTenancy();
+
+        // The tenant accepts a first factor only through a connection it trusts.
+        DB::table('sso_connections')->insert([
+            'id'                => self::SSO_CONNECTION,
+            'tenant_id'         => self::TENANT,
+            'protocol'          => 'oidc',
+            'display_name'      => 'Acme',
+            'settings'          => '{}',
+            'attribute_mapping' => '{}',
+            'created_at'        => CarbonImmutable::now(),
+            'updated_at'        => CarbonImmutable::now(),
+        ]);
 
         $this->app?->instance(CombinationPolicy::class, new LeveledCombinationPolicy);
 
