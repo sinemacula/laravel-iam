@@ -33,12 +33,18 @@ use SineMacula\Laravel\Iam\Mfa\Translation\SignIn;
 use SineMacula\Laravel\Iam\Sso\AdmittedRedemptions;
 use SineMacula\Laravel\Iam\Sso\ConnectionTrust;
 use SineMacula\Laravel\Iam\Sso\ExternalEvidencePolicyAdapter;
+use SineMacula\Laravel\Mfa\Assurance\Channel;
+use SineMacula\Laravel\Mfa\Assurance\DefaultCombinationPolicy;
+use SineMacula\Laravel\Mfa\Assurance\Evaluation;
 use SineMacula\Laravel\Mfa\Contracts\CombinationPolicy;
+use SineMacula\Laravel\Mfa\Enums\AssuranceLevel as MfaAssuranceLevel;
 use SineMacula\Laravel\Mfa\Enums\ChannelKind as MfaChannelKind;
 use SineMacula\Laravel\Mfa\Enums\ProofKind as MfaProofKind;
 use SineMacula\Laravel\Mfa\Enums\Purpose as MfaPurpose;
+use SineMacula\Laravel\Mfa\Enums\RequirementPart as MfaRequirementPart;
 use SineMacula\Laravel\Mfa\Facades\Mfa;
 use SineMacula\Laravel\Mfa\Proofs\Proof;
+use SineMacula\Laravel\Mfa\Requirements\Requirement as MfaRequirement;
 use SineMacula\Laravel\Sso\Connections\ConnectionService;
 use SineMacula\Laravel\Sso\Contracts\Enforcement;
 use SineMacula\Laravel\Sso\Contracts\EvidencePolicy;
@@ -635,6 +641,48 @@ final class ExternalEvidencePolicyAdapterTest extends TestCase
 
         self::assertFalse($this->adapter()->meets($this->evidence(), self::multifactor(), $subject)->isMet());
         self::assertSame(0, $queries);
+    }
+
+    /**
+     * A sign-in through SSO is an unrestricted first factor, whether or not
+     * the provider's MFA is trusted.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testASsoSignInIsUnrestricted(): void
+    {
+        $this->admitWith($this->accepted());
+
+        self::assertTrue($this->adapter()->accepts($this->evidence(), new Requirement(unrestricted: new RequirementPart), $this->subject()));
+    }
+
+    /**
+     * A combination policy that leaves an asked part unjudged throws rather
+     * than passing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAPolicyThatLeavesAPartUnjudgedThrows(): void
+    {
+        $this->app?->instance(CombinationPolicy::class, new class implements CombinationPolicy {
+            public function accepts(Proof $firstFactor, Channel $factor): bool
+            {
+                return (new DefaultCombinationPolicy)->accepts($firstFactor, $factor);
+            }
+
+            public function evaluate(MfaRequirement $requirement, Proof ...$proofs): Evaluation
+            {
+                return new Evaluation(true, true, MfaAssuranceLevel::AAL2, false, false, ['mfa'], [MfaRequirementPart::MULTIFACTOR], []);
+            }
+        });
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->adapter()->meets($this->evidence(), new Requirement(multifactor: new RequirementPart, unrestricted: new RequirementPart), $this->subject());
     }
 
     /**

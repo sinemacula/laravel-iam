@@ -157,8 +157,10 @@ final readonly class ExternalEvidencePolicyAdapter implements ExternalEvidencePo
             return null;
         }
 
-        $policy     = $this->container->make(CombinationPolicy::class);
-        $evaluation = $policy->evaluate($this->requirements->toMfa($requirement), self::firstFactor($evidence, $subject));
+        $translated = $this->requirements->toMfa($requirement);
+        $evaluation = $this->container->make(CombinationPolicy::class)->evaluate($translated, self::firstFactor($evidence, $subject));
+
+        $evaluation->assertJudges($translated);
 
         return $evaluation->meetsRequirement() ? $evaluation : null;
     }

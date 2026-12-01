@@ -77,6 +77,10 @@ final class TenantPolicyVersionTest extends TestCase
             static fn (): string => self::versionOf(requirement: new Requirement(multifactor: new RequirementPart(300), phishingResistance: new RequirementPart)),
         ];
 
+        yield 'unrestricted added' => [
+            static fn (): string => self::versionOf(requirement: new Requirement(multifactor: new RequirementPart(300), unrestricted: new RequirementPart(300))),
+        ];
+
         yield 'a minimum level' => [static fn (): string => self::versionOf(requirement: new Requirement(minimumLevel: new LevelRequirement(AssuranceLevel::AAL2)))];
 
         yield 'nothing required' => [static fn (): string => self::versionOf(requirement: new Requirement)];
@@ -116,7 +120,7 @@ final class TenantPolicyVersionTest extends TestCase
      */
     public function testEachPartsAgeIsPartOfTheVersion(): void
     {
-        $parts = ['additionalVerification', 'multifactor', 'phishingResistance'];
+        $parts = ['additionalVerification', 'multifactor', 'phishingResistance', 'unrestricted'];
 
         foreach ($parts as $part) {
 
