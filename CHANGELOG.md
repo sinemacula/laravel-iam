@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/sinemacula/laravel-iam/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+
+### Features
+
+* build MFA's caller for a pending sign-in from its credential ([#233](https://github.com/sinemacula/laravel-iam/issues/233)) ([cea8f45](https://github.com/sinemacula/laravel-iam/commit/cea8f459ba40c5cb2774bd9407e2152a7f72a0a9))
+* build on authentication 0.3, MFA 0.3 and authorization 0.2 ([#235](https://github.com/sinemacula/laravel-iam/issues/235)) ([92f9c64](https://github.com/sinemacula/laravel-iam/commit/92f9c647d741f913b97c88093fcbedc4ae9cceb8))
+* carry the unrestricted requirement between authentication and MFA ([#230](https://github.com/sinemacula/laravel-iam/issues/230)) ([cfb117e](https://github.com/sinemacula/laravel-iam/commit/cfb117e10a51bde420b2f31706595b1fcf5987d2))
+* name the credential a passkey response is from, on MFA 0.4 ([#236](https://github.com/sinemacula/laravel-iam/issues/236)) ([08c6648](https://github.com/sinemacula/laravel-iam/commit/08c6648a263892f932e8ba5a70002a351c6138aa))
+* refuse a first factor through a connection the tenant does not trust ([#232](https://github.com/sinemacula/laravel-iam/issues/232)) ([02829d6](https://github.com/sinemacula/laravel-iam/commit/02829d6fe7a8413ad41796bae1f409426a3c919a))
+
+
+### Bug Fixes
+
+* hold each member package to its 0.x minor ([#234](https://github.com/sinemacula/laravel-iam/issues/234)) ([51ee5b9](https://github.com/sinemacula/laravel-iam/commit/51ee5b9b58f9a9436fad33c499aabfeb965a1ec3))
+
 ## 0.1.0 (2026-11-21)
 
 First release. Identity and access management for Laravel: installs the authentication, authorization, MFA, SSO and
