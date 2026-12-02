@@ -29,9 +29,9 @@
         "ext-zlib": "*",
         "laravel/framework": "^12.40|^13.3",
         "sinemacula/laravel-audit-log": "^0.2",
-        "sinemacula/laravel-authentication": "^0.2",
-        "sinemacula/laravel-authorization": "^0.1",
-        "sinemacula/laravel-mfa": "^0.2",
+        "sinemacula/laravel-authentication": "^0.3",
+        "sinemacula/laravel-authorization": "^0.2",
+        "sinemacula/laravel-mfa": "^0.3",
         "sinemacula/laravel-sso": "^0.2"
     },
     "require-dev": {
