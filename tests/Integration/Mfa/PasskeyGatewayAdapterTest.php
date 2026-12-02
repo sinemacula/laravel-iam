@@ -621,6 +621,30 @@ final class PasskeyGatewayAdapterTest extends TestCase
     }
 
     /**
+     * The person's passkey factor and another passkey of theirs, each answered
+     * by the virtual authenticator.
+     *
+     * @return array{requested: string, other: string, respond: \Closure(string, array<string, mixed>): array<string, mixed>}
+     *
+     * @throws \Throwable
+     */
+    #[\Override]
+    protected function passkeyCredentialsToAssert(): array
+    {
+        $this->arrangeForTheKit();
+
+        self::assertNotNull($this->kitPerson);
+
+        $this->registerPasskey($this->kitPerson, self::OTHER_CREDENTIAL);
+
+        return [
+            'requested' => self::CREDENTIAL,
+            'other'     => self::OTHER_CREDENTIAL,
+            'respond'   => fn (string $credential, array $options): array => $this->respond($options, $credential),
+        ];
+    }
+
+    /**
      * Arrange a person holding a passkey factor and a step-up of their sign-in.
      *
      * @return void
@@ -672,14 +696,16 @@ final class PasskeyGatewayAdapterTest extends TestCase
     }
 
     /**
-     * The virtual authenticator's response to the options handed out.
+     * The virtual authenticator's response, as the credential, to the options
+     * handed out.
      *
      * @param  array<string, mixed>  $options
+     * @param  string  $credential
      * @return array<string, mixed>
      *
      * @throws \SodiumException
      */
-    private function respond(array $options): array
+    private function respond(array $options, string $credential = self::CREDENTIAL): array
     {
         $challenge = $options['challenge'];
         $request   = $options['options'];
@@ -688,7 +714,7 @@ final class PasskeyGatewayAdapterTest extends TestCase
         self::assertIsArray($request);
 
         /** @var array<string, mixed> $request */
-        return ['challenge' => $challenge, 'credential' => $this->authenticator()->get($request, self::CREDENTIAL)];
+        return ['challenge' => $challenge, 'credential' => $this->authenticator()->get($request, $credential)];
     }
 
     /**
