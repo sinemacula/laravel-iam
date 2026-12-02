@@ -181,6 +181,30 @@ final class PasskeyFactorsTest extends TestCase
     }
 
     /**
+     * One ceremony allowing any of the person's passkeys steps the session up
+     * with the factor whose passkey answered it.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testACeremonyForAnyPasskeyVerifiesTheFactorThatAnswered(): void
+    {
+        [$person, $session] = $this->personInTenant();
+
+        [$factor] = $this->enrolPasskey($person, $session);
+
+        $request = Mfa::requestPasskeyAssertion(self::servedCaller(), Purpose::STEP_UP);
+
+        self::assertTrue($request->hasStarted(), $request->reason->value ?? '');
+
+        $result = Mfa::verify(self::servedCaller(), Submission::passkeyAssertion($this->respond($request->options)), Purpose::STEP_UP);
+
+        self::assertTrue($result->isVerified(), $result->detail ?? (string) $result->reason?->value);
+        self::assertSame($factor->id, $result->proof?->reference);
+    }
+
+    /**
      * Let the person's session act in the tenant it records on every later
      * judgement, and require no factor of anyone, so the session stays active
      * once the passkey is enrolled and is stepped up with it.
@@ -248,17 +272,31 @@ final class PasskeyFactorsTest extends TestCase
 
         self::assertTrue($request->hasStarted(), $request->reason->value ?? '');
 
-        $challenge = $request->options['challenge'];
-        $options   = $request->options['options'];
+        $result = Mfa::verify(self::servedCaller(), Submission::assertion($factor->id, $this->respond($request->options)), Purpose::STEP_UP);
+
+        self::assertTrue($result->isVerified(), $result->detail ?? (string) $result->reason?->value);
+    }
+
+    /**
+     * The virtual authenticator's answer to the ceremony's options, as an
+     * application hands it back: the challenge's id and the passkey's
+     * credential.
+     *
+     * @param  array<string, mixed>  $ceremony
+     * @return array<string, mixed>
+     *
+     * @throws \Throwable
+     */
+    private function respond(array $ceremony): array
+    {
+        $challenge = $ceremony['challenge'] ?? null;
+        $options   = $ceremony['options']   ?? null;
 
         self::assertIsString($challenge);
         self::assertIsArray($options);
 
         /** @var array<string, mixed> $options */
-        $response = ['challenge' => $challenge, 'credential' => $this->authenticator()->get($options, self::CREDENTIAL)];
-        $result   = Mfa::verify(self::servedCaller(), Submission::assertion($factor->id, $response), Purpose::STEP_UP);
-
-        self::assertTrue($result->isVerified(), $result->detail ?? (string) $result->reason?->value);
+        return ['challenge' => $challenge, 'credential' => $this->authenticator()->get($options, self::CREDENTIAL)];
     }
 
     /**

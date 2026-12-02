@@ -41,6 +41,9 @@ final readonly class PasskeyGatewayAdapter implements PasskeyGateway
     /** @var string The response's key the browser's credential is handed back under. */
     public const string CREDENTIAL = 'credential';
 
+    /** @var int The deepest credential JSON read, as `laravel-authentication` parses it. */
+    private const int MAX_DEPTH = 16;
+
     /**
      * Constructor.
      *
@@ -160,6 +163,27 @@ final readonly class PasskeyGatewayAdapter implements PasskeyGateway
         $result = $this->passkeys($binding->application)->verifyFactor($owner, $bound, $challenge, $credential, ClientTranslator::toAuthentication($client));
 
         return $this->assertionOf($result, $credentialIds, $challenge);
+    }
+
+    /**
+     * The credential id the response's credential names, unverified, or `null`
+     * when it names none or its `rawId` disagrees.
+     *
+     * @param  array<string, mixed>  $response
+     * @return ?string
+     */
+    #[\Override]
+    public function credentialIdOf(#[\SensitiveParameter] array $response): ?string
+    {
+        $credential = $response[self::CREDENTIAL] ?? null;
+
+        if (is_string($credential)) {
+            $credential = json_decode($credential, true, self::MAX_DEPTH);
+        }
+
+        $id = is_array($credential) ? $credential['id'] ?? null : null;
+
+        return is_string($id) && ($credential['rawId'] ?? $id) === $id ? $id : null;
     }
 
     /**

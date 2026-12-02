@@ -162,7 +162,10 @@ every message's wording and template.
 ## Passkeys
 
 While an MFA application offers the `passkey` type, MFA's passkey ceremonies run through `laravel-authentication`'s
-passkeys, so a passkey registered with an enrolment binding becomes a confirmed passkey factor. Registration options
+passkeys, so a passkey registered with an enrolment binding becomes a confirmed passkey factor. An assertion request's
+options are `challenge`, `options` and `expires_at`: hand `options` to the browser and send back
+`['challenge' => ..., 'credential' => ...]`, the credential as the browser's JSON, in `Submission::assertion()` for a
+factor's request or `Submission::passkeyAssertion()` for `Mfa::requestPasskeyAssertion()`. Registration options
 with an enrolment binding are refused when MFA would refuse the registration, and expire when the caller's authority to
 enrol does. For a bootstrap enrolment, pass the pending credential to `registrationOptions(pending: ...)` as well as to
 `register()`. The passkey factor gate is bound whatever the types say: removing a passkey through

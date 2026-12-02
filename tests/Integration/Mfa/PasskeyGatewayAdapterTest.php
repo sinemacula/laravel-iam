@@ -480,6 +480,49 @@ final class PasskeyGatewayAdapterTest extends TestCase
     }
 
     /**
+     * Rows of `[a response, the credential id it names]`.
+     *
+     * @return iterable<string, array{0: array<string, mixed>, 1: ?string}>
+     */
+    public static function provideNamedCredentials(): iterable
+    {
+        $nested = static fn (int $depth): string => '{"id":"' . self::CREDENTIAL . '","n":' . str_repeat('[', $depth) . str_repeat(']', $depth) . '}';
+
+        yield 'a credential' => [['credential' => ['id' => self::CREDENTIAL, 'rawId' => self::CREDENTIAL]], self::CREDENTIAL];
+
+        yield 'a credential as JSON' => [['credential' => (string) json_encode(['id' => self::CREDENTIAL, 'rawId' => self::CREDENTIAL])], self::CREDENTIAL];
+
+        yield 'a credential without a raw id' => [['credential' => ['id' => self::CREDENTIAL]], self::CREDENTIAL];
+
+        yield 'JSON as deep as authentication reads' => [['credential' => $nested(14)], self::CREDENTIAL];
+
+        yield 'JSON deeper than authentication reads' => [['credential' => $nested(15)], null];
+
+        yield 'a raw id that disagrees' => [['credential' => ['id' => self::CREDENTIAL, 'rawId' => self::OTHER_CREDENTIAL]], null];
+
+        yield 'an id that is not text' => [['credential' => ['id' => 1]], null];
+
+        yield 'JSON that is not an object' => [['credential' => '"' . self::CREDENTIAL . '"'], null];
+
+        yield 'a credential that is neither an array nor text' => [['credential' => 1], null];
+
+        yield 'the credential at the top level' => [['id' => self::CREDENTIAL, 'rawId' => self::CREDENTIAL], null];
+    }
+
+    /**
+     * The credential id a response names is read from its credential.
+     *
+     * @param  array<string, mixed>  $response
+     * @param  ?string  $expected
+     * @return void
+     */
+    #[DataProvider('provideNamedCredentials')]
+    public function testAResponseNamesItsCredentialsId(array $response, ?string $expected): void
+    {
+        self::assertSame($expected, $this->gateway()->credentialIdOf($response));
+    }
+
+    /**
      * An assertion that does not hold is an invalid code.
      *
      * @return void
