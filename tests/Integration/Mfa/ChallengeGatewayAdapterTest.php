@@ -299,13 +299,13 @@ final class ChallengeGatewayAdapterTest extends TestCase
     }
 
     /**
-     * A pending caller is not found for an action its session does not allow.
+     * A pending caller is refused an action its session does not allow.
      *
      * @return void
      *
      * @throws \Throwable
      */
-    public function testAPendingCallerIsNotFoundForAnActionItsSessionDoesNotAllow(): void
+    public function testAPendingCallerIsRefusedAnActionItsSessionDoesNotAllow(): void
     {
         $person = $this->createPerson();
         $factor = $this->deliveredFactor($person);
@@ -334,14 +334,15 @@ final class ChallengeGatewayAdapterTest extends TestCase
         );
         $barred = CallerContext::forPending($listing, $caller->client);
 
-        self::assertSame(FailureReason::NOT_FOUND, $this->challengeGateway()->send($barred, $factor, $binding)->reason);
+        self::assertSame(FailureReason::ACTION_NOT_ALLOWED, $this->challengeGateway()->send($barred, $factor, $binding)->reason);
+        self::assertSame(FailureReason::ACTION_NOT_ALLOWED, $this->challengeGateway()->send($barred, $this->deliveredFactor($this->createPerson()), $binding)->reason);
 
         $challenge = $this->challengeGateway()->send($caller, $factor, $binding)->challengeId ?? self::fail('No code was sent.');
         $code      = $this->deliveredCodeTo(self::DELIVERED_PHONE);
         $outcome   = $this->challengeGateway()->verify($barred, $factor, $binding, $challenge, $code);
 
-        self::assertSame(FailureReason::NOT_FOUND, $outcome->reason);
-        self::assertSame(ChallengeGatewayAdapter::NOT_THE_CALLERS, $outcome->detail);
+        self::assertSame(FailureReason::ACTION_NOT_ALLOWED, $outcome->reason);
+        self::assertSame(ChallengeGatewayAdapter::ACTION_NOT_ALLOWED, $outcome->detail);
         self::assertFalse($outcome->counted);
         self::assertTrue($this->challengeGateway()->verify($caller, $factor, $binding, $challenge, $code)->hasPassed());
     }

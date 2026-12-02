@@ -44,6 +44,9 @@ final readonly class ChallengeGatewayAdapter implements ChallengeGateway
     /** @var string The detail of a check refused for a binding that is not the caller's own. */
     public const string NOT_THE_CALLERS = 'The binding does not name the identity the caller is.';
 
+    /** @var string The detail of a check refused for a pending caller whose session does not allow it. */
+    public const string ACTION_NOT_ALLOWED = 'The caller\'s pending sign-in does not allow the action.';
+
     /** @var string The detail of a check refused for a reauthentication. */
     public const string REAUTHENTICATION = 'A reauthentication proves the first factor, so no factor code answers one.';
 
@@ -89,10 +92,11 @@ final readonly class ChallengeGatewayAdapter implements ChallengeGateway
     #[\Override]
     public function send(CallerContext $caller, Factor $factor, ProofBinding $binding): SendResult
     {
-        $owner = self::owner($factor, $binding);
+        $allowed = self::allows($caller, self::actionOf($binding, PendingAction::SEND_CODE, PendingAction::START_BOOTSTRAP_ENROLLMENT));
+        $owner   = self::owner($factor, $binding);
 
-        if ($owner === null || !$this->isTheCallers($caller, $binding, self::actionOf($binding, PendingAction::SEND_CODE, PendingAction::START_BOOTSTRAP_ENROLLMENT))) {
-            return SendResult::refused(FailureReason::NOT_FOUND);
+        if (!$allowed || $owner === null || !$this->isTheCallers($caller, $binding)) {
+            return SendResult::refused($allowed ? FailureReason::NOT_FOUND : FailureReason::ACTION_NOT_ALLOWED);
         }
 
         $codes = $this->service($binding->application);
@@ -124,10 +128,15 @@ final readonly class ChallengeGatewayAdapter implements ChallengeGateway
     #[\Override]
     public function verify(CallerContext $caller, Factor $factor, ProofBinding $binding, string $challengeId, #[\SensitiveParameter] string $code): ChallengeOutcome
     {
-        $owner = self::owner($factor, $binding);
+        $allowed = self::allows($caller, self::actionOf($binding, PendingAction::VERIFY, PendingAction::CONFIRM_BOOTSTRAP_ENROLLMENT));
+        $owner   = self::owner($factor, $binding);
 
-        if ($owner === null || !$this->isTheCallers($caller, $binding, self::actionOf($binding, PendingAction::VERIFY, PendingAction::CONFIRM_BOOTSTRAP_ENROLLMENT))) {
-            return ChallengeOutcome::refused(FailureReason::NOT_FOUND, $owner === null ? self::NOT_FOUND : self::NOT_THE_CALLERS);
+        if (!$allowed || $owner === null || !$this->isTheCallers($caller, $binding)) {
+            return ChallengeOutcome::refused($allowed ? FailureReason::NOT_FOUND : FailureReason::ACTION_NOT_ALLOWED, match (true) {
+                !$allowed       => self::ACTION_NOT_ALLOWED,
+                $owner === null => self::NOT_FOUND,
+                default         => self::NOT_THE_CALLERS,
+            });
         }
 
         $codes = $this->service($binding->application);
@@ -143,22 +152,34 @@ final readonly class ChallengeGatewayAdapter implements ChallengeGateway
     }
 
     /**
+     * Whether the caller may take the action: any but a pending caller whose
+     * session does not allow it.
+     *
+     * @param  \SineMacula\Laravel\Mfa\Context\CallerContext  $caller
+     * @param  \SineMacula\Laravel\Mfa\Enums\PendingAction  $action
+     * @return bool
+     */
+    private static function allows(CallerContext $caller, PendingAction $action): bool
+    {
+        return $caller->pending?->allows($action) ?? true;
+    }
+
+    /**
      * Whether the binding is the caller's own: its identity, application and
-     * sign-in, by a pending caller only for an action its session allows.
+     * sign-in.
      *
      * @param  \SineMacula\Laravel\Mfa\Context\CallerContext  $caller
      * @param  \SineMacula\Laravel\Mfa\Proofs\ProofBinding  $binding
-     * @param  \SineMacula\Laravel\Mfa\Enums\PendingAction  $action
      * @return bool
      *
      * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
      * @throws \SineMacula\Laravel\Mfa\Exceptions\UnsupportedIdentifierException
      */
-    private function isTheCallers(CallerContext $caller, ProofBinding $binding, PendingAction $action): bool
+    private function isTheCallers(CallerContext $caller, ProofBinding $binding): bool
     {
         $identity = $caller->identity;
 
-        if ($identity === null || $caller->application !== $binding->application || $caller->pending?->allows($action) === false) {
+        if ($identity === null || $caller->application !== $binding->application) {
             return false;
         }
 
