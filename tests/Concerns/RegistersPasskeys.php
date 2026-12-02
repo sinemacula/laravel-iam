@@ -78,7 +78,7 @@ trait RegistersPasskeys
     ): PasskeyRegistration {
         $passkeys = $this->passkeys($guard);
         $client ??= self::client();
-        $options  = $passkeys->registrationOptions($identity, 'person@example.test', binding: $binding, client: $client, pending: $pending === null ? null : new Secret($pending));
+        $options  = $passkeys->registrationOptions($identity, 'person@example.test', $client, binding: $binding, pending: $pending === null ? null : new Secret($pending));
         $id       = $credentialId === null ? null : VirtualAuthenticator::decode($credentialId);
 
         return $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options, id: $id), $client, $name, $pending);

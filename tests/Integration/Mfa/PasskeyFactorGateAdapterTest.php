@@ -198,7 +198,7 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         [$person, $session] = $this->pendingSignIn();
 
         $binding = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
-        $refusal = self::refusal(fn (): mixed => $this->passkeys()->registrationOptions($person, 'person@example.test', binding: $binding, pending: new Secret('not-a-pending-credential')));
+        $refusal = self::refusal(fn (): mixed => $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: new Secret('not-a-pending-credential')));
 
         self::assertSame(FailureReason::NOT_FOUND, $refusal->reason);
         self::assertSame(0, DB::table('passkey_challenges')->count());
@@ -217,7 +217,7 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         [$person, $session, $credential] = $this->pendingSignIn();
 
         $binding      = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
-        $options      = $this->passkeys()->registrationOptions($person, 'person@example.test', binding: $binding, pending: new Secret($credential));
+        $options      = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: new Secret($credential));
         $created      = $this->authenticator()->create($options->options, id: VirtualAuthenticator::decode(self::CREDENTIAL));
         $registration = $this->passkeys()->register($person, $options->challengeId, $created, self::client(), 'Laptop', 'not-a-pending-credential');
 
@@ -344,7 +344,7 @@ final class PasskeyFactorGateAdapterTest extends TestCase
 
         $this->travelTo($deadline->subMinute());
 
-        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', binding: $binding);
+        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding);
 
         self::assertEquals($deadline->startOfSecond(), $options->expiresAt);
     }
@@ -415,7 +415,7 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         [$person, $session] = $this->freshPerson();
 
         $binding = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
-        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', binding: $binding);
+        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding);
         $created = $this->authenticator()->create($options->options, id: VirtualAuthenticator::decode(self::CREDENTIAL));
 
         config()->set('authentication.freshness.first_additional_factor.max_age_seconds', 1);
