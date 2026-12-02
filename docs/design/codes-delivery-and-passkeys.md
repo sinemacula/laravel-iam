@@ -59,6 +59,10 @@ All rows are transient, replace only their member's default, and are on while `i
   guard. A request allowing none of the identity's passkeys is refused, since the browser would offer any credential it
   holds. `passkey_challenge_used` is `replayed`, `passkey_challenge_expired` and `passkey_challenge_invalid` are
   `expired`, and every other failure is `invalid_code`.
+- A response is `{challenge, credential}`: the challenge id authentication's options carry and the browser's credential,
+  as an array or JSON. `credentialIdOf()` names the credential by its `id`, refusing one whose `rawId` disagrees and
+  JSON deeper than authentication parses, without verifying anything, so MFA can pick the factor that answered a
+  ceremony for any passkey.
 - Before enrolment-bound registration options are issued, the passkey factor gate asks MFA's
   `PasskeyChangeGate::authorizing()` whether the caller may register a passkey factor, with the same checks as
   registration, and answers when that authority ends, so the options expire with it. An authority ending within
