@@ -176,6 +176,8 @@ final class DecisionCacheInvalidationTest extends TestCase
      *
      * @param  \Illuminate\Http\Request  $request
      * @return bool
+     *
+     * @throws \Illuminate\Auth\AuthenticationException
      */
     private static function isSteppedUp(Request $request): bool
     {

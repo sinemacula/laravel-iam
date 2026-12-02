@@ -158,7 +158,8 @@ final class PendingSessionResolverAdapterTest extends TestCase
     {
         $credential = $this->signInPending($this->createPerson());
 
-        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(['pending_credential' => $credential])));
+        $body    = (string) json_encode(['pending_credential' => $credential]);
+        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $body));
 
         self::assertNotNull($this->pendingResolver()->fromRequest($request, self::GUARD));
     }
@@ -247,7 +248,9 @@ final class PendingSessionResolverAdapterTest extends TestCase
 
         config()->set('authentication.session.pending_credential_field', 'sign_in_credential');
 
-        self::assertNotNull($this->pendingResolver()->fromRequest(PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['sign_in_credential' => $credential])), self::GUARD));
+        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['sign_in_credential' => $credential]));
+
+        self::assertNotNull($this->pendingResolver()->fromRequest($request, self::GUARD));
         self::assertUnresolvedCredential(fn (): mixed => $this->pendingResolver()->fromRequest(self::requestCarrying($credential), self::GUARD));
     }
 

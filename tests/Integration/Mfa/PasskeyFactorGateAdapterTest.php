@@ -205,7 +205,8 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         [$person, $session] = $this->pendingSignIn();
 
         $binding = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
-        $refusal = self::refusal(fn (): mixed => $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: new Secret('not-a-pending-credential')));
+        $pending = new Secret('not-a-pending-credential');
+        $refusal = self::refusal(fn (): mixed => $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: $pending));
 
         self::assertSame(FailureReason::NOT_FOUND, $refusal->reason);
         self::assertSame(0, DB::table('passkey_challenges')->count());
