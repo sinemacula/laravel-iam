@@ -59,6 +59,11 @@ All rows are transient, replace only their member's default, and are on while `i
   guard. A request allowing none of the identity's passkeys is refused, since the browser would offer any credential it
   holds. `passkey_challenge_used` is `replayed`, `passkey_challenge_expired` and `passkey_challenge_invalid` are
   `expired`, and every other failure is `invalid_code`.
+- Before enrolment-bound registration options are issued, the passkey factor gate asks MFA's
+  `PasskeyChangeGate::authorizing()` whether the caller may register a passkey factor, with the same checks as
+  registration, and answers when that authority ends, so the options expire with it. An authority ending within
+  `PasskeyFactorGate::MIN_REGISTRATION_SECONDS` is refused, so no credential is created that registration would refuse.
+  The check is best effort: registration checks again.
 - The passkey factor gate calls MFA's `PasskeyChangeGate` inside authentication's passkey transaction, before the
   passkey row is written or deleted, so a passkey and its factor never part. A registration with no binding stays a
   sign-in passkey; one bound for anything but enrolment is refused. A bootstrap enrolment on a pending sign-in is

@@ -10,6 +10,7 @@ use SineMacula\Laravel\Authentication\Http\ClientContext;
 use SineMacula\Laravel\Authentication\Passkeys\PasskeyRegistration;
 use SineMacula\Laravel\Authentication\Passkeys\PasskeyService;
 use SineMacula\Laravel\Authentication\Proofs\ProofBinding;
+use SineMacula\Laravel\Authentication\Secrets\Secret;
 use Tests\Fixtures\Passkeys\VirtualAuthenticator;
 
 /**
@@ -76,10 +77,11 @@ trait RegistersPasskeys
         #[\SensitiveParameter] ?string $pending = null,
     ): PasskeyRegistration {
         $passkeys = $this->passkeys($guard);
-        $options  = $passkeys->registrationOptions($identity, 'person@example.test', binding: $binding);
+        $client ??= self::client();
+        $options  = $passkeys->registrationOptions($identity, 'person@example.test', binding: $binding, client: $client, pending: $pending === null ? null : new Secret($pending));
         $id       = $credentialId === null ? null : VirtualAuthenticator::decode($credentialId);
 
-        return $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options, id: $id), $client ?? self::client(), $name, $pending);
+        return $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options, id: $id), $client, $name, $pending);
     }
 
     /**

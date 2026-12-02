@@ -162,12 +162,14 @@ every message's wording and template.
 ## Passkeys
 
 While an MFA application offers the `passkey` type, MFA's passkey ceremonies run through `laravel-authentication`'s
-passkeys, so a passkey registered with an enrolment binding becomes a confirmed passkey factor. The passkey factor gate
-is bound whatever the types say: removing a passkey through `laravel-authentication` takes its factor and association
-with it, even once `passkey` is no longer offered. Configure `laravel-authentication`'s relying party
-(`authentication.passkeys.relying_party`, or the guard's `passkeys` block) before you offer the type: `iam:check` fails
-while an MFA application offers it on a guard whose relying party is invalid, even a guard that signs in with a password
-only.
+passkeys, so a passkey registered with an enrolment binding becomes a confirmed passkey factor. Registration options
+with an enrolment binding are refused when MFA would refuse the registration, and expire when the caller's authority to
+enrol does. For a bootstrap enrolment, pass the pending credential to `registrationOptions(pending: ...)` as well as to
+`register()`. The passkey factor gate is bound whatever the types say: removing a passkey through
+`laravel-authentication` takes its factor and association with it, even once `passkey` is no longer offered. Configure
+`laravel-authentication`'s relying party (`authentication.passkeys.relying_party`, or the guard's `passkeys` block)
+before you offer the type: `iam:check` fails while an MFA application offers it on a guard whose relying party is
+invalid, even a guard that signs in with a password only.
 
 ## The context MFA reads
 

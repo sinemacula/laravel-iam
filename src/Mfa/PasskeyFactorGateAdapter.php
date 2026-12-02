@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace SineMacula\Laravel\Iam\Mfa;
 
+use Carbon\CarbonImmutable;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
 use SineMacula\Laravel\Authentication\Contracts\PasskeyFactorGate;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
@@ -28,7 +29,7 @@ use SineMacula\Laravel\Mfa\Proofs\ProofOwner;
 
 /**
  * `laravel-authentication`'s passkey factor gate, calling MFA's passkey change
- * gate inside the passkey transaction.
+ * gate before a registration starts and inside the passkey transaction.
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
@@ -55,6 +56,40 @@ final readonly class PasskeyFactorGateAdapter implements PasskeyFactorGate
         /** Reads the pending session a registration's pending credential names. */
         private PendingSessionResolverAdapter $pendings,
     ) {}
+
+    /**
+     * When the pending sign-in's or caller's authority to register a passkey
+     * factor on the binding ends, as MFA judges it.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
+     * @param  string  $application
+     * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @param  \SineMacula\Laravel\Authentication\Http\ClientContext  $client
+     * @param  ?\SineMacula\Laravel\Authentication\Secrets\Secret  $pending
+     * @return ?\Carbon\CarbonImmutable
+     *
+     * @throws \InvalidArgumentException
+     * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
+     * @throws \SineMacula\Laravel\Mfa\Exceptions\OperationRefusedException
+     * @throws \Throwable
+     */
+    #[\Override]
+    public function startingRegistration(
+        Identity $identity,
+        string $application,
+        ?AuthenticationBinding $binding,
+        ClientContext $client,
+        #[\SensitiveParameter] ?Secret $pending,
+    ): ?CarbonImmutable {
+        if ($binding === null || !$identity instanceof MultiFactorAuthenticatable) {
+            return null;
+        }
+
+        $enrolment = self::enrolment($binding);
+        $caller    = $this->caller($identity, $application, ClientTranslator::toMfa($client), $pending);
+
+        return $this->gate->authorizing($caller, $enrolment, self::MIN_REGISTRATION_SECONDS);
+    }
 
     /**
      * Associate the passkey as a factor for the pending sign-in or caller.
@@ -161,17 +196,29 @@ final readonly class PasskeyFactorGateAdapter implements PasskeyFactorGate
      */
     private function registration(RegisteredPasskey $passkey, AuthenticationBinding $binding): PasskeyRegistration
     {
+        return new PasskeyRegistration($passkey->credentialId, $this->proofs->properties($passkey->observed), self::enrolment($binding));
+    }
+
+    /**
+     * MFA's enrolment binding, refused for any other purpose.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @return \SineMacula\Laravel\Mfa\Proofs\ProofBinding
+     *
+     * @throws \InvalidArgumentException
+     * @throws \SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException
+     * @throws \SineMacula\Laravel\Mfa\Exceptions\OperationRefusedException
+     * @throws \SineMacula\Laravel\Mfa\Exceptions\UnsupportedIdentifierException
+     */
+    private static function enrolment(AuthenticationBinding $binding): ProofBinding
+    {
         if ($binding->purpose !== AuthenticationPurpose::ENROLLMENT) {
             throw self::notForEnrolment();
         }
 
         $owner = ProofOwner::of($binding->identity);
 
-        return new PasskeyRegistration(
-            $passkey->credentialId,
-            $this->proofs->properties($passkey->observed),
-            new ProofBinding($owner->type, $owner->key, $binding->application, self::signIn($binding), Purpose::ENROLLMENT),
-        );
+        return new ProofBinding($owner->type, $owner->key, $binding->application, self::signIn($binding), Purpose::ENROLLMENT);
     }
 
     /**
