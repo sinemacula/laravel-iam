@@ -52,6 +52,7 @@ use Tests\Fixtures\Mfa\Codes\Concerns\ArrangesDeliveredFactors;
 use Tests\Fixtures\Mfa\Codes\Concerns\DeliversFactorCodes;
 use Tests\Fixtures\Mfa\Codes\DetachedFactor;
 use Tests\Fixtures\Mfa\Codes\RecordingCodeDriver;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\Fixtures\Models\Person;
 use Tests\TestCase;
 
@@ -174,7 +175,7 @@ final class ChallengeGatewayAdapterTest extends TestCase
         self::assertTrue($result->isPending(), (string) $result->reason?->value);
         self::assertNotNull($result->credential);
 
-        $caller = self::servedCaller(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()]));
+        $caller = self::servedCaller(PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()])));
 
         $this->bindStrayRequest();
 
@@ -312,7 +313,7 @@ final class ChallengeGatewayAdapterTest extends TestCase
 
         self::assertNotNull($result->credential);
 
-        $caller = self::servedCaller(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()]));
+        $caller = self::servedCaller(PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $result->credential->reveal()])));
 
         $this->bindStrayRequest();
 

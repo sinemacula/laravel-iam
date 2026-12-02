@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Tests\Integration\Mfa;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Orchestra\Testbench\Attributes\WithConfig;
@@ -38,6 +39,7 @@ use SineMacula\Laravel\Mfa\Testing\Seams\Concerns\PendingSessionResolverTests;
 use Tests\Concerns\BindsStrayRequests;
 use Tests\Concerns\RunsAtIsolationLevels;
 use Tests\Fixtures\Mfa\Pending\Concerns\ArrangesPendingSessions;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\Fixtures\Mfa\Pending\Stranger;
 use Tests\Fixtures\Models\Person;
 use Tests\TestCase;
@@ -156,7 +158,8 @@ final class PendingSessionResolverAdapterTest extends TestCase
     {
         $credential = $this->signInPending($this->createPerson());
 
-        $request = Request::create('/mfa/verify', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: (string) json_encode(['pending_credential' => $credential]));
+        $body    = (string) json_encode(['pending_credential' => $credential]);
+        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $body));
 
         self::assertNotNull($this->pendingResolver()->fromRequest($request, self::GUARD));
     }
@@ -206,6 +209,33 @@ final class PendingSessionResolverAdapterTest extends TestCase
     }
 
     /**
+     * A route that declares no pending credential reads none, whatever the
+     * request carries.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARouteDeclaringNoPendingCredentialReadsNone(): void
+    {
+        $credential = $this->signInPending($this->createPerson());
+
+        self::assertNull($this->pendingResolver()->fromRequest(Request::create(self::VERIFY_PATH, 'POST', [self::CREDENTIAL_FIELD => $credential]), self::GUARD));
+        self::assertNull($this->pendingResolver()->fromRequest(Request::create(self::VERIFY_PATH, 'POST', [self::CREDENTIAL_FIELD => 'not-a-pending-credential']), self::GUARD));
+    }
+
+    /**
+     * A route that declares a pending credential refuses a request carrying
+     * none.
+     *
+     * @return void
+     */
+    public function testARouteDeclaringAPendingCredentialRefusesNone(): void
+    {
+        self::assertUnresolvedCredential(fn (): mixed => $this->pendingResolver()->fromRequest(PendingRoute::declaring(Request::create(self::VERIFY_PATH, 'POST')), self::GUARD));
+    }
+
+    /**
      * The credential is read from the configured field.
      *
      * @return void
@@ -218,8 +248,10 @@ final class PendingSessionResolverAdapterTest extends TestCase
 
         config()->set('authentication.session.pending_credential_field', 'sign_in_credential');
 
-        self::assertNull($this->pendingResolver()->fromRequest(self::requestCarrying($credential), self::GUARD));
-        self::assertNotNull($this->pendingResolver()->fromRequest(Request::create('/mfa/verify', 'POST', ['sign_in_credential' => $credential]), self::GUARD));
+        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['sign_in_credential' => $credential]));
+
+        self::assertNotNull($this->pendingResolver()->fromRequest($request, self::GUARD));
+        self::assertUnresolvedCredential(fn (): mixed => $this->pendingResolver()->fromRequest(self::requestCarrying($credential), self::GUARD));
     }
 
     /**
@@ -492,7 +524,7 @@ final class PendingSessionResolverAdapterTest extends TestCase
     #[DataProvider('provideValuesThatAreNoCredential')]
     public function testAValueThatIsNoCredentialIsRefused(mixed $credential): void
     {
-        $request = Request::create('/mfa/verify', 'POST', ['pending_credential' => $credential]);
+        $request = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $credential]));
 
         self::assertUnresolvedCredential(fn (): mixed => $this->pendingResolver()->fromRequest($request, self::GUARD));
     }
@@ -650,7 +682,18 @@ final class PendingSessionResolverAdapterTest extends TestCase
     #[\Override]
     protected function requestWithInvalidPendingCredential(): Request
     {
-        return Request::create('/mfa/verify', 'POST', ['pending_credential' => 'not-a-pending-credential']);
+        return PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => 'not-a-pending-credential']));
+    }
+
+    /**
+     * A request on a pending route that carries no pending credential.
+     *
+     * @return \Illuminate\Http\Request
+     */
+    #[\Override]
+    protected function requestWithMissingPendingCredential(): Request
+    {
+        return PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['code' => '123456']));
     }
 
     /**
@@ -709,7 +752,7 @@ final class PendingSessionResolverAdapterTest extends TestCase
     }
 
     /**
-     * Assert the resolution refuses with no pending session of the guard.
+     * Assert the resolution refuses as unauthenticated on the guard.
      *
      * @param  \Closure(): mixed  $resolve
      * @return void
@@ -720,14 +763,8 @@ final class PendingSessionResolverAdapterTest extends TestCase
             $resolve();
 
             self::fail('A credential naming no pending session was answered.');
-        } catch (UnresolvedReferenceException $exception) {
-            self::assertSame(ReferenceKind::SESSION, $exception->kind);
-            self::assertSame(self::GUARD, $exception->application);
-            self::assertSame(
-                'The request\'s pending credential names no live pending session of the guard [api] that may still activate,'
-                . ' so the request is refused rather than served as anyone.',
-                $exception->getMessage(),
-            );
+        } catch (AuthenticationException $exception) {
+            self::assertSame([self::GUARD], $exception->guards());
         }
     }
 

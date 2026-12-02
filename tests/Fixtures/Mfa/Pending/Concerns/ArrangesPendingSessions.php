@@ -26,6 +26,7 @@ use SineMacula\Laravel\Mfa\Verification\VerificationResult;
 use Tests\Concerns\MigratesMembers;
 use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Mfa\Pending\CountsAdditionalFactors;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\Fixtures\Mfa\Pending\RequiresAdditionalVerification;
 use Tests\Fixtures\Models\Person;
 
@@ -97,7 +98,7 @@ trait ArrangesPendingSessions
      */
     protected static function requestCarrying(#[\SensitiveParameter] string $credential): Request
     {
-        return Request::create(self::VERIFY_PATH, 'POST', [self::CREDENTIAL_FIELD => $credential]);
+        return PendingRoute::declaring(Request::create(self::VERIFY_PATH, 'POST', [self::CREDENTIAL_FIELD => $credential]));
     }
 
     /**

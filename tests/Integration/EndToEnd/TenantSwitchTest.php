@@ -38,6 +38,7 @@ use Tests\Concerns\MigratesSso;
 use Tests\Concerns\RunsSsoFlows;
 use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Mfa\FactorChanges\Concerns\ArrangesFactorChanges;
+use Tests\Fixtures\Mfa\Pending\PendingRoute;
 use Tests\Fixtures\Models\Person;
 use Tests\Fixtures\Resolvers\OpenTenancy;
 use Tests\Fixtures\Tenancy\ScriptedTenantRequirement;
@@ -117,7 +118,7 @@ final class TenantSwitchTest extends TestCase
         // A person answers after the second the switch returned to pending.
         $this->travel(1)->seconds();
 
-        $request    = Request::create('/mfa/verify', 'POST', ['pending_credential' => $credential]);
+        $request    = PendingRoute::declaring(Request::create('/mfa/verify', 'POST', ['pending_credential' => $credential]));
         $result     = Mfa::verify(CallerContext::fromRequest($request), Submission::factor($factor->getKey(), AuthenticatorApp::code($factor)));
         $completion = $result->completion();
 

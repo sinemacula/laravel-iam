@@ -19,6 +19,7 @@ use SineMacula\Laravel\Authentication\Models\Session;
 use SineMacula\Laravel\Authentication\Passkeys\Enums\PasskeyRegistrationStatus;
 use SineMacula\Laravel\Authentication\Passkeys\PasskeyRegistration;
 use SineMacula\Laravel\Authentication\Passkeys\RegisteredPasskey;
+use SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind;
 use SineMacula\Laravel\Authentication\Proofs\Enums\Purpose;
 use SineMacula\Laravel\Authentication\Proofs\ObservedProperties;
 use SineMacula\Laravel\Authentication\Proofs\ProofBinding;
@@ -51,6 +52,7 @@ use Tests\Concerns\RunsAtIsolationLevels;
 use Tests\Concerns\SignsInPeople;
 use Tests\Fixtures\Mfa\FactorChanges\Concerns\ArrangesFactorChanges;
 use Tests\Fixtures\Models\Person;
+use Tests\Fixtures\Passkeys\VirtualAuthenticator;
 use Tests\TestCase;
 
 /**
@@ -109,8 +111,14 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         self::assertSame($factor->id, $completion->factor->id);
         self::assertNull($completion->verification);
         self::assertInstanceOf(FactorChangeResult::class, $completion->completion());
-        self::assertTrue($completion->completion()->isPending());
+        self::assertTrue($completion->completion()->isActive());
         self::assertTrue(PasskeyAssociation::query()->where('factor_id', $factor->id)->exists());
+
+        $proof = $this->proofsOf($session)[0];
+
+        self::assertSame(ProofKind::ADDITIONAL_FACTOR, $proof->kind);
+        self::assertSame(Purpose::ENROLLMENT, $proof->purpose);
+        self::assertSame($factor->id, $proof->factor);
     }
 
     /**
@@ -186,7 +194,27 @@ final class PasskeyFactorGateAdapterTest extends TestCase
     }
 
     /**
-     * A bad pending credential is answered `pending_invalid`.
+     * A bad pending credential gets no registration options.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testABadPendingCredentialGetsNoRegistrationOptions(): void
+    {
+        [$person, $session] = $this->pendingSignIn();
+
+        $binding = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
+        $pending = new Secret('not-a-pending-credential');
+        $refusal = self::refusal(fn (): mixed => $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: $pending));
+
+        self::assertSame(FailureReason::NOT_FOUND, $refusal->reason);
+        self::assertSame(0, DB::table('passkey_challenges')->count());
+        self::assertSame(SessionStatus::PENDING, Session::query()->whereKey($session->getKey())->sole()->getStatus());
+    }
+
+    /**
+     * A bad pending credential at registration is answered `pending_invalid`.
      *
      * @return void
      *
@@ -194,10 +222,12 @@ final class PasskeyFactorGateAdapterTest extends TestCase
      */
     public function testABadPendingCredentialIsAnsweredAsPendingInvalid(): void
     {
-        [$person, $session] = $this->pendingSignIn();
+        [$person, $session, $credential] = $this->pendingSignIn();
 
         $binding      = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
-        $registration = $this->registerThroughAuthentication($person, self::CREDENTIAL, $binding, pending: 'not-a-pending-credential');
+        $options      = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding, pending: new Secret($credential));
+        $created      = $this->authenticator()->create($options->options, id: VirtualAuthenticator::decode(self::CREDENTIAL));
+        $registration = $this->passkeys()->register($person, $options->challengeId, $created, self::client(), 'Laptop', 'not-a-pending-credential');
 
         self::assertSame(PasskeyRegistrationStatus::PENDING_INVALID, $registration->status);
         self::assertFalse($this->isPasskeyStored($person, self::CREDENTIAL));
@@ -281,13 +311,13 @@ final class PasskeyFactorGateAdapterTest extends TestCase
     }
 
     /**
-     * A registration MFA refuses keeps neither the passkey nor any factor.
+     * A caller MFA would refuse a passkey factor gets no registration options.
      *
      * @return void
      *
      * @throws \Throwable
      */
-    public function testARegistrationMfaRefusesKeepsNothing(): void
+    public function testACallerMfaWouldRefuseGetsNoRegistrationOptions(): void
     {
         $this->travel(-1)->hours();
 
@@ -297,6 +327,110 @@ final class PasskeyFactorGateAdapterTest extends TestCase
         $this->travelBack();
 
         $refusal = self::refusal(fn (): mixed => $this->registerForEnrolment($person, $session));
+
+        self::assertSame(FailureReason::NOT_FRESH, $refusal->reason);
+        self::assertSame(0, DB::table('passkey_challenges')->count());
+        self::assertFalse($this->isPasskeyStored($person, self::CREDENTIAL));
+        self::assertSame(0, Factor::query()->count());
+    }
+
+    /**
+     * An enrolment's registration options expire when MFA's authority does.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnEnrolmentsOptionsExpireWithMfasAuthority(): void
+    {
+        [$person, $session] = $this->freshPerson();
+
+        $binding  = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
+        $deadline = $this->gate()->startingRegistration($person, self::GUARD, $binding, self::client(), null);
+
+        self::assertNotNull($deadline);
+
+        $this->travelTo($deadline->subMinute());
+
+        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding);
+
+        self::assertEquals($deadline->startOfSecond(), $options->expiresAt);
+    }
+
+    /**
+     * An authority ending within the shortest ceremony starts none.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnAuthorityEndingTooSoonStartsNoRegistration(): void
+    {
+        [$person, $session] = $this->freshPerson();
+
+        $binding  = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
+        $deadline = $this->gate()->startingRegistration($person, self::GUARD, $binding, self::client(), null);
+
+        self::assertNotNull($deadline);
+
+        $this->travelTo($deadline->subSeconds(PasskeyFactorGateAdapter::MIN_REGISTRATION_SECONDS - 1));
+
+        $refusal = self::refusal(fn (): mixed => $this->gate()->startingRegistration($person, self::GUARD, $binding, self::client(), null));
+
+        self::assertSame(FailureReason::NOT_FRESH, $refusal->reason);
+    }
+
+    /**
+     * Options started without a binding leave MFA out.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARegistrationWithoutABindingStartsWithNoDeadline(): void
+    {
+        [$person] = $this->freshPerson();
+
+        self::assertNull($this->gate()->startingRegistration($person, self::GUARD, null, self::client(), null));
+    }
+
+    /**
+     * Options bound for anything but an enrolment are refused.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testOptionsBoundForAnotherPurposeAreRefused(): void
+    {
+        [$person, $session] = $this->freshPerson();
+
+        $binding = $this->bindingOf($person, $session, Purpose::STEP_UP);
+        $refusal = self::refusal(fn (): mixed => $this->gate()->startingRegistration($person, self::GUARD, $binding, self::client(), null));
+
+        self::assertSame(FailureReason::NOT_FOUND, $refusal->reason);
+    }
+
+    /**
+     * A registration MFA refuses once its options are out keeps nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARegistrationMfaRefusesKeepsNothing(): void
+    {
+        [$person, $session] = $this->freshPerson();
+
+        $binding = $this->bindingOf($person, $session, Purpose::ENROLLMENT);
+        $options = $this->passkeys()->registrationOptions($person, 'person@example.test', self::client(), binding: $binding);
+        $created = $this->authenticator()->create($options->options, id: VirtualAuthenticator::decode(self::CREDENTIAL));
+
+        config()->set('authentication.freshness.first_additional_factor.max_age_seconds', 1);
+
+        $this->travel(2)->seconds();
+
+        $refusal = self::refusal(fn (): mixed => $this->passkeys()->register($person, $options->challengeId, $created, self::client(), 'Laptop'));
 
         self::assertSame(FailureReason::NOT_FRESH, $refusal->reason);
         self::assertFalse($this->isPasskeyStored($person, self::CREDENTIAL));
