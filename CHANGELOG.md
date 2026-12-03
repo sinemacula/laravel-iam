@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/sinemacula/laravel-iam/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* refuse a code a pending sign-in does not allow as action_not_allowed, on MFA 0.5 ([#237](https://github.com/sinemacula/laravel-iam/issues/237)) ([d40c5aa](https://github.com/sinemacula/laravel-iam/commit/d40c5aa1a896a495ef55a38c0160724b12ee8783))
+
 ## [0.2.0](https://github.com/sinemacula/laravel-iam/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 
