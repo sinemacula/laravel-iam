@@ -55,7 +55,7 @@ jobs:
                     persist-credentials: false
 
             -   name: Setup PHP
-                uses: sinemacula/.github/.github/actions/setup-php@v3.3.1
+                uses: sinemacula/.github/.github/actions/setup-php@a9eca5b8075016cff4e3a08e61713ba863bbaf84
                 with:
                     php-version: ${{ matrix.php }}
 
@@ -95,7 +95,7 @@ jobs:
                     persist-credentials: false
 
             -   name: Setup PHP
-                uses: sinemacula/.github/.github/actions/setup-php@v3.3.1
+                uses: sinemacula/.github/.github/actions/setup-php@a9eca5b8075016cff4e3a08e61713ba863bbaf84
                 with:
                     php-version: 8.3
 
@@ -170,7 +170,7 @@ jobs:
                     persist-credentials: false
 
             -   name: Setup PHP
-                uses: sinemacula/.github/.github/actions/setup-php@v3.3.1
+                uses: sinemacula/.github/.github/actions/setup-php@a9eca5b8075016cff4e3a08e61713ba863bbaf84
                 with:
                     php-version: 8.3
                     extensions: pdo_mysql, pdo_pgsql
