@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/sinemacula/laravel-iam/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+
+### Features
+
+* build on MFA 0.6 ([#246](https://github.com/sinemacula/laravel-iam/issues/246)) ([197951e](https://github.com/sinemacula/laravel-iam/commit/197951e7944c4e8a3ca1958c490b41d7eff47b55))
+
 ## [0.3.0](https://github.com/sinemacula/laravel-iam/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 
