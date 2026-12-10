@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/sinemacula/laravel-iam/compare/v0.4.0...v0.5.0) (2026-12-10)
+
+
+### Features
+
+* build on authorization 0.3 ([#248](https://github.com/sinemacula/laravel-iam/issues/248)) ([396d333](https://github.com/sinemacula/laravel-iam/commit/396d3334d2cfd376b2c46ed75cdf0d1828f6d5e9))
+
 ## [0.4.0](https://github.com/sinemacula/laravel-iam/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
