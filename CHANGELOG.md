@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/sinemacula/laravel-iam/compare/v0.5.0...v0.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* require laravel-sso 0.2.1 ([#251](https://github.com/sinemacula/laravel-iam/issues/251)) ([1bdc794](https://github.com/sinemacula/laravel-iam/commit/1bdc79429c7d7a99f3c1b4ed82f065d2b743a57e))
+
 ## [0.5.0](https://github.com/sinemacula/laravel-iam/compare/v0.4.0...v0.5.0) (2026-12-10)
 
 
