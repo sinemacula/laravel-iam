@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/sinemacula/laravel-iam/compare/v0.5.1...v0.5.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* allow laravel-authorization 0.4 ([#254](https://github.com/sinemacula/laravel-iam/issues/254)) ([0ad8db5](https://github.com/sinemacula/laravel-iam/commit/0ad8db5c95851ea41c14ec16278459ef70920ddc))
+
 ## [0.5.1](https://github.com/sinemacula/laravel-iam/compare/v0.5.0...v0.5.1) (2026-12-16)
 
 
