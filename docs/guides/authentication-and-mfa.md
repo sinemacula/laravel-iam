@@ -137,10 +137,12 @@ Removing a factor ends every other session of the identity and voids the current
 resetting an identity ends all of its sessions. When the current session is returned to pending, the removal's
 `completion()` carries its new pending credential back to the client. See MFA's [lifecycle guide][mfa-lifecycle].
 
-While the session acts in a tenant whose MFA requirement asks for anything, MFA refuses to remove the person's last
-factor unless another usable one remains, even in an `enrolled` application. The active tenant is only ever the
-caller's own, so MFA's `LastFactorPolicy`, asked about someone else's factors by an administrator flow of your own,
-applies no tenant's requirement.
+A person keeps a usable factor for every application that requires one of them, whichever application the removal is
+made from: one set to `always`, or one where the person or a tenant of theirs requires something. MFA cannot tell which
+applications and tenants a person belongs to, so answer it by binding `SineMacula\Laravel\Iam\Contracts\MfaRequirements`
+(see [Provisioning and tenancy](provisioning-and-tenancy.md#mfa-requirements)). With one MFA application and no
+`TenantRequirement` bound you may leave it unbound, and MFA's own policy decides. Otherwise, while it is unbound,
+`iam:check` fails and every removal throws.
 
 ## Codes and delivery
 

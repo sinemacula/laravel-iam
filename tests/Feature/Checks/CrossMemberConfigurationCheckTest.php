@@ -23,16 +23,20 @@ use SineMacula\Laravel\Iam\Checks\CrossMemberConfigurationCheck;
 use SineMacula\Laravel\Iam\Checks\Sso\SsoBridgeCheck;
 use SineMacula\Laravel\Iam\Checks\StorageCheck;
 use SineMacula\Laravel\Iam\Contracts\Memberships;
+use SineMacula\Laravel\Iam\Contracts\MfaRequirements;
 use SineMacula\Laravel\Iam\Mfa\MfaSeams;
 use SineMacula\Laravel\Iam\Sso\SsoSeams;
 use SineMacula\Laravel\Iam\Tenancy\TenancySeams;
 use SineMacula\Laravel\Iam\Testing\FakeMemberships;
+use SineMacula\Laravel\Mfa\Contracts\LastFactorPolicy;
 use SineMacula\Laravel\Mfa\Contracts\TenantRequirement;
 use SineMacula\Laravel\Mfa\Enums\Operation;
+use SineMacula\Laravel\Mfa\Lifecycle\RequiredFactorPolicy;
 use SineMacula\Laravel\Sso\Config\Checks\EndpointsCheck;
 use SineMacula\Laravel\Sso\Freshness\Enums\FreshnessOperation;
 use Tests\Concerns\RunsChecks;
 use Tests\Fixtures\Authorization\OwnResourceTenants;
+use Tests\Fixtures\Mfa\AnswersMfaRequirements;
 use Tests\Fixtures\Resolvers\OpenTenancy;
 use Tests\Fixtures\Tenancy\ScriptedTenantRequirement;
 use Tests\Fixtures\Tenancy\StoredTenantTree;
@@ -68,7 +72,8 @@ final class CrossMemberConfigurationCheckTest extends TestCase
         . ' the audit access policy and AdministrativeCheck throw for every tenant they name; bind a resolver unless nothing acts in a tenant.';
 
     /**
-     * Turn authorization off so only each test's own rule needs a resolver.
+     * Turn authorization off so only each test's own rule needs a resolver, and
+     * answer the MFA requirements.
      *
      * @return void
      */
@@ -78,6 +83,35 @@ final class CrossMemberConfigurationCheckTest extends TestCase
         parent::setUp();
 
         $this->app?->make('config')->set(AuthorizationSeams::SWITCH, false);
+        $this->app?->bind(MfaRequirements::class, AnswersMfaRequirements::class);
+    }
+
+    /**
+     * Unanswered MFA requirements are refused once MFA alone cannot tell where
+     * a factor is needed, unless the application decides removals itself.
+     *
+     * @return void
+     */
+    public function testTheMfaRequirementsMustBeAnsweredWhereMfaCannotTell(): void
+    {
+        $app = $this->app ?? self::fail('The application has not booted.');
+
+        $this->declare(array_column(Operation::cases(), 'value'));
+
+        $app->offsetUnset(MfaRequirements::class);
+
+        self::assertSame([], self::problems($this->check()->checks()));
+
+        $app->instance(TenantResolver::class, new OpenTenancy);
+        $app->bind(TenantRequirement::class, ScriptedTenantRequirement::class);
+
+        $unbound = MfaRequirements::class . ' is unbound; bind an implementation of your own to it, as MFA has more than one application or a tenant requirement.';
+
+        self::assertSame([$unbound], self::problems($this->check()->checks()));
+
+        $app->bind(LastFactorPolicy::class, RequiredFactorPolicy::class);
+
+        self::assertSame([], self::problems($this->check()->checks()));
     }
 
     /**
@@ -219,7 +253,7 @@ final class CrossMemberConfigurationCheckTest extends TestCase
     {
         $this->app?->make('config')->set('mfa.applications', null);
 
-        self::assertSame([], $this->check()->checks());
+        self::assertSame([], self::problems($this->check()->checks()));
     }
 
     /**

@@ -13,6 +13,7 @@ use SineMacula\Laravel\Mfa\Contracts\ActiveStateResolver;
 use SineMacula\Laravel\Mfa\Contracts\ActiveTenantResolver;
 use SineMacula\Laravel\Mfa\Contracts\ApplicationResolver;
 use SineMacula\Laravel\Mfa\Contracts\EventContextResolver;
+use SineMacula\Laravel\Mfa\Contracts\LastFactorPolicy;
 use SineMacula\Laravel\Mfa\Contracts\SubjectTypeResolver;
 
 /**
@@ -55,6 +56,7 @@ final readonly class ContextSeams implements ProvidesSeams
             new SeamBinding(SubjectTypeResolver::class, SubjectTypeResolverAdapter::class, $on),
             new SeamBinding(ActiveStateResolver::class, ActiveStateResolverAdapter::class, $on),
             new SeamBinding(ApplicationResolver::class, ApplicationResolverAdapter::class, $on),
+            new SeamBinding(LastFactorPolicy::class, LastFactorPolicyAdapter::class, $on),
         ];
     }
 }

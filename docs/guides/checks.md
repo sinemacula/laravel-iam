@@ -204,6 +204,10 @@ The members' settings agree with each other.
   one tenant reaches another tenant's records unless each model declares its tenancy or names its tenant. Name your
   resolver in `authorization.resource_tenant_resolver`, bind the contract yourself, or leave it where every model the
   checks name declares its tenant (see [Authorization](authorization.md#tenants)).
+- *SineMacula\Laravel\Iam\Contracts\MfaRequirements is unbound; bind an implementation of your own to it, ...*: MFA has
+  more than one application, or you bind a `TenantRequirement`, so MFA alone cannot tell where a person's last factor is
+  needed, and every removal throws. Bind it (see
+  [Provisioning and tenancy](provisioning-and-tenancy.md#mfa-requirements)), or a `LastFactorPolicy` of your own.
 
 A provider attribute beyond SSO's standard mapping (`sso.mapping.custom_attributes`) depends on each connection's
 mapping, which lives in the database, so no check can see it; nor can one see your routes. See
