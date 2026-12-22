@@ -126,7 +126,7 @@ final class RequirementCheckerAdapterTest extends TestCase
 
         $subject = self::subjectOf($person, $session);
 
-        $aal2 = ['additional_verification' => [], 'multifactor' => [], 'assurance_level' => ['min' => 'aal2']];
+        $aal2 = ['additional_verification' => [], 'multifactor' => [], 'assurance_level' => ['min' => 'aal2'], 'unrestricted' => []];
         $aal3 = ['phishing_resistant' => [], 'assurance_level' => ['min' => 'aal3']];
 
         self::assertEquals(RequirementResult::met(), $this->check($aal2, $subject));

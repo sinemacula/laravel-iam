@@ -57,8 +57,8 @@ Declared in `Authorization\AuthorizationSeams` and switched by `iam.adapters.aut
   write connection, and only in the subject's tenant. It counts the first factor and every further proof since the
   oldest maximum age, `external_reauthentication` included, and asks MFA's `RequirementCheck`. An inactive identity
   meets nothing.
-- `RequirementTranslator` maps `phishing_resistant` and `assurance_level` to MFA's parts. A level other than `aal1`,
-  `aal2` or `aal3` throws, so the test is undecidable rather than judged at the nearest level.
+- `RequirementTranslator` maps each part to MFA's. A level other than `aal1`, `aal2` or `aal3`, or a part it does not
+  know, throws, so the test is undecidable rather than judged as something else.
 - The step-up mapping is a render callback on Laravel's handler for the HTTP exception Laravel makes from
   `laravel-authorization`'s refusal. It maps only a refusal decided on the caller's own session: one about a subject the
   caller names was decided on no session, and no step-up could meet it, so it stays a 403.

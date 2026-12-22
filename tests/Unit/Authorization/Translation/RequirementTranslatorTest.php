@@ -41,9 +41,17 @@ final class RequirementTranslatorTest extends TestCase
 
         yield 'AAL3 within a minute' => [['assurance_level' => ['min' => 'aal3', 'max_age' => 60]], Requirement::none()->withMinimumLevel(AssuranceLevel::AAL3, 60)];
 
+        yield 'unrestricted within five minutes' => [['unrestricted' => ['max_age' => 300]], Requirement::none()->withUnrestricted(300)];
+
         yield 'every part' => [
-            ['assurance_level' => ['min' => 'aal1'], 'phishing_resistant' => ['max_age' => 30], 'multifactor' => [], 'additional_verification' => ['max_age' => 90]],
-            Requirement::none()->withAdditionalVerification(90)->withMultifactor()->withPhishingResistance(30)->withMinimumLevel(AssuranceLevel::AAL1),
+            [
+                'unrestricted'            => [],
+                'assurance_level'         => ['min' => 'aal1'],
+                'phishing_resistant'      => ['max_age' => 30],
+                'multifactor'             => [],
+                'additional_verification' => ['max_age' => 90],
+            ],
+            Requirement::none()->withAdditionalVerification(90)->withMultifactor()->withPhishingResistance(30)->withMinimumLevel(AssuranceLevel::AAL1)->withUnrestricted(),
         ];
     }
 
@@ -90,6 +98,25 @@ final class RequirementTranslatorTest extends TestCase
     }
 
     /**
+     * A part this package does not know is refused, never read as the level.
+     *
+     * @return void
+     */
+    public function testAnUnknownPartIsRefused(): void
+    {
+        $class       = new \ReflectionClass(AuthenticationRequirement::class);
+        $requirement = $class->newInstanceWithoutConstructor();
+
+        $class->getProperty('parts')->setValue($requirement, ['unheard_of' => null]);
+        $class->getProperty('minimumLevel')->setValue($requirement, 'aal2');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The requirement part [unheard_of] is not one MFA can require.');
+
+        (new RequirementTranslator)->toMfa($requirement);
+    }
+
+    /**
      * MFA's evaluation crosses back.
      *
      * @return void
@@ -99,7 +126,7 @@ final class RequirementTranslatorTest extends TestCase
         $until = CarbonImmutable::parse('2026-11-08 12:00:00');
         $met   = new Evaluation(true, true, AssuranceLevel::AAL2, false, false, ['mfa'], [RequirementPart::MULTIFACTOR], [], $until);
         $open  = new Evaluation(true, true, AssuranceLevel::AAL2, false, false, ['mfa'], [RequirementPart::MULTIFACTOR], []);
-        $parts = [RequirementPart::MINIMUM_LEVEL, RequirementPart::PHISHING_RESISTANCE, RequirementPart::MULTIFACTOR];
+        $parts = [RequirementPart::UNRESTRICTED, RequirementPart::MINIMUM_LEVEL, RequirementPart::PHISHING_RESISTANCE, RequirementPart::MULTIFACTOR];
         $unmet = new Evaluation(true, false, AssuranceLevel::AAL1, false, false, [], [RequirementPart::ADDITIONAL_VERIFICATION], $parts);
 
         $translator = new RequirementTranslator;
@@ -109,6 +136,6 @@ final class RequirementTranslatorTest extends TestCase
         self::assertTrue($translator->result($open)->isMet);
         self::assertNull($translator->result($open)->metUntil);
         self::assertFalse($translator->result($unmet)->isMet);
-        self::assertSame(['multifactor', 'phishing_resistant', 'assurance_level'], $translator->result($unmet)->unmet);
+        self::assertSame(['multifactor', 'phishing_resistant', 'assurance_level', 'unrestricted'], $translator->result($unmet)->unmet);
     }
 }

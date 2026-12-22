@@ -121,15 +121,16 @@ A policy statement can require that the session was authenticated strongly enoug
 
 MFA judges it, on the proofs `laravel-authentication` recorded for the very session the caller signed in with, as it
 judges sign-in, a tenant's requirement and its own route gate: `additional_verification`, `multifactor`,
-`phishing_resistant`, and `assurance_level` with a `min` of `aal1`, `aal2` or `aal3`, each within its `max_age`. A
-session's reauthentication at its provider is among those proofs, as at MFA's route gate, so where your combination
-policy trusts a connection (see [MFA and SSO](mfa-and-sso.md#re-authentication-at-the-provider)), reauthenticating there
-renews a `max_age` for a policy statement as it does for a route. Another session's proofs never count, nor do another
-person's: a subject you build yourself (a `SineMacula\Laravel\Authorization\Subject` handed to `Authorization::for()`)
-whose model is not the identity whose session it names, nor a principal acting for it, or whose tenant is not the
-session's, cannot be judged. The tenant is read as `laravel-authorization` reads it, whether it is
-`laravel-authentication`'s tenant or `laravel-authorization`'s own reference to it, so `permissionsFor()` in the
-caller's scope lists exactly what `can()` allows.
+`phishing_resistant`, `assurance_level` with a `min` of `aal1`, `aal2` or `aal3`, and `unrestricted`, which no
+combination relying on a restricted authenticator such as an SMS code meets, each within its `max_age`. A session's
+reauthentication at its provider is among those proofs, as at MFA's route gate, so where your combination policy trusts
+a connection (see [MFA and SSO](mfa-and-sso.md#re-authentication-at-the-provider)), reauthenticating there renews a
+`max_age` for a policy statement as it does for a route. Another session's proofs never count, nor do another person's:
+a subject you build yourself (a `SineMacula\Laravel\Authorization\Subject` handed to `Authorization::for()`) whose model
+is not the identity whose session it names, nor a principal acting for it, or whose tenant is not the session's, cannot
+be judged. The tenant is read as `laravel-authorization` reads it, whether it is `laravel-authentication`'s tenant or
+`laravel-authorization`'s own reference to it, so `permissionsFor()` in the caller's scope lists exactly what `can()`
+allows.
 
 An identity MFA treats as inactive meets no requirement, as at MFA's own route gate: once a person is suspended or
 deactivated (or, for an identity `laravel-authentication` cannot deactivate, once its `isMfaActive()` says so), every
@@ -326,23 +327,24 @@ on too (see [Bindings](bindings.md#authorization)).
 
 ## Decisions after authentication changes
 
-`laravel-authorization` decides every check afresh, on the session's proofs as they are, but for the rest of the
-request or job it remembers the last decision, which `Authorization::lastDecision()` returns and an exception handler
-reads to explain a refusal, along with the subject and tenant it resolved, its resolution memo and what a running batch
-of checks has read ahead. When MFA confirms or removes a factor, registers a passkey, resets a person's factors, passes
-a verification or returns a session to pending, or an SSO reauthentication renews a session, this package calls
-`Authorization::forgetDecisionsFor()`, naming the session and the person, so the rest of the request or job decides
-afresh and never explains a refusal, or an allow, by proofs that no longer hold. After one of those, a decision made in
-a transaction that rolls back afterwards is forgotten again, including when the change was made in a savepoint of a
-transaction of yours that rolls back once the savepoint has committed. It calls it too, naming the session, once a
-session's reauthentication with its first factor, a password's included, commits. Inside a transaction of yours that is
-when yours commits, so call it yourself before you check again in it, and again if yours rolls back, from
-`DB::afterRollBack()` for example. Each call forgets everything the request or job remembers, whoever it was about, and
-never the persistent resolution cache, since no grant changed.
+`laravel-authorization` decides every check afresh, but for the rest of the request or job it remembers what MFA found
+of each requirement, a met one no longer than its `max_age` allows, and the last decision, which
+`Authorization::lastDecision()` returns and an exception handler reads to explain a refusal, along with the subject and
+tenant it resolved, its resolution memo and what a running batch of checks has read ahead. When MFA confirms or removes
+a factor, registers a passkey, resets a person's factors, passes a verification or returns a session to pending, or an
+SSO reauthentication renews a session, this package calls `Authorization::forgetDecisionsFor()`, naming the session and
+the person, so the rest of the request or job decides afresh and never explains a refusal, or an allow, by proofs that
+no longer hold. After one of those, a decision made in a transaction that rolls back afterwards is forgotten again,
+including when the change was made in a savepoint of a transaction of yours that rolls back once the savepoint has
+committed. It calls it too, naming the session, once a session's reauthentication with its first factor, a password's
+included, commits. Inside a transaction of yours that is when yours commits, so call it yourself before you check again
+in it, and again if yours rolls back, from `DB::afterRollBack()` for example. Each call forgets everything the request
+or job remembers, whoever it was about, and never the persistent resolution cache, since no grant changed.
 
-This package does not call it when a session signs in or out, an SSO sign-in and the sessions SSO or a tenant's
-policy change revokes included, or when a tenant is switched. Where the request or job goes on to check after one of
-those, call `Authorization::forgetDecisionsFor($sessionId, $user)` yourself once it has happened.
+This package does not call it when a session signs in or out, an SSO sign-in and the sessions SSO or a tenant's policy
+change revokes included, when a tenant is switched, or when an identity is deactivated or reactivated. Where the request
+or job goes on to check after one of those, call `Authorization::forgetDecisionsFor($sessionId, $user)` yourself once it
+has happened.
 
 ## Administrative operations and the trail
 
