@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/sinemacula/laravel-iam/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* keep a person's last factor for every application that requires one ([#258](https://github.com/sinemacula/laravel-iam/issues/258)) ([f5ba331](https://github.com/sinemacula/laravel-iam/commit/f5ba331f5b296a36f2169433260b43870e590def))
+
 ## [0.6.0](https://github.com/sinemacula/laravel-iam/compare/v0.5.2...v0.6.0) (2026-12-22)
 
 
