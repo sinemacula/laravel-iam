@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/sinemacula/laravel-iam/compare/v0.5.2...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* translate the unrestricted requirement part, on authorization 0.5 ([#256](https://github.com/sinemacula/laravel-iam/issues/256)) ([074a860](https://github.com/sinemacula/laravel-iam/commit/074a860bc45f704de9f5f6a9c79de7e3dd5afb24))
+
 ## [0.5.2](https://github.com/sinemacula/laravel-iam/compare/v0.5.1...v0.5.2) (2026-12-18)
 
 
