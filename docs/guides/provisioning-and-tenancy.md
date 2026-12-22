@@ -11,13 +11,14 @@ member that needs it.
 | `SineMacula\Laravel\Iam\Contracts\GroupMapping`              | the roles a provider's groups give a person provisioned through it, in the connection's tenant (see [Group mapping](#group-mapping))                                      |
 | `SineMacula\Laravel\Iam\Contracts\GroupResync`               | whether, and how, a later sign-in brings a person's roles into line with the groups it reports                                                                            |
 | `SineMacula\Laravel\Iam\Contracts\Memberships`               | SSO's tenant membership, link eligibility and the membership half of principal scope                                                                                      |
+| `SineMacula\Laravel\Iam\Contracts\MfaRequirements`           | what MFA a person needs in every application they may use, so their last factor is kept (see [MFA requirements](#mfa-requirements))                                       |
 | `SineMacula\Laravel\Mfa\Contracts\TenantRequirement`         | MFA's tenant requirement and the tenant's part of the tenant policy (see [The tenant MFA requirement](#the-tenant-mfa-requirement))                                       |
 | `SineMacula\Laravel\Authentication\Contracts\TenantResolver` | every tenant id to its tenant, owed with MFA's tenant requirement, SSO's enforcement, or `laravel-authorization`'s glue (see [The tenant resolver](#the-tenant-resolver)) |
 
 Bind each in the container in a service provider's `register()`. Memberships bound only from a `boot()` are still the
 ones asked, but bind no adapter, so SSO's own defaults stay. The tenant tree is `laravel-authorization`'s (see
 [The tenant tree](#the-tenant-tree)). Each is optional: leave it unbound and the member's own default, which refuses or
-requires nothing, stays.
+requires nothing, stays. `MfaRequirements` alone is owed with more than one MFA application or a tenant requirement.
 
 Every one of them is asked inside the members' transactions on the storage connection, some under SSO's locks, so:
 
@@ -383,6 +384,48 @@ SSO's enforcement is in [Authentication and SSO](authentication-and-sso.md#the-t
 The same report, `Iam::tenantPolicies()->changed($tenant)`, is owed whenever your `EnforcementExemption` grants or
 withdraws an identity's exemption, for every tenant concerned, inside the transaction that writes it, as [Authentication
 and SSO](authentication-and-sso.md#the-tenant-policy) shows.
+
+## MFA requirements
+
+Before MFA removes a factor, the package asks what the person needs in every application they may use, so a removal made
+through one application never leaves another without cover. Bind your answer once MFA has more than one application or
+you bind a `TenantRequirement`:
+
+```php
+use App\Models\Member;
+use SineMacula\Laravel\Iam\Contracts\MfaRequirements;
+use SineMacula\Laravel\Mfa\Contracts\MultiFactorAuthenticatable;
+use SineMacula\Laravel\Mfa\Proofs\ProofOwner;
+use SineMacula\Laravel\Mfa\Requirements\Requirement;
+
+final readonly class MemberRequirements implements MfaRequirements
+{
+    public function of(MultiFactorAuthenticatable $identity): array
+    {
+        $required = Member::query()
+            ->join('organisations', 'organisations.id', '=', 'members.tenant_id')
+            ->where('members.user_id', ProofOwner::of($identity)->key)
+            ->whereNull('members.revoked_at')
+            ->where('organisations.requires_mfa', true)
+            ->exists();
+
+        return ['app' => $required ? Requirement::none()->withMultifactor(43200) : Requirement::none()];
+    }
+}
+```
+
+- Answer every application the person may use, by its name in `mfa.applications`, with the strictest of the person's own
+  requirement and their tenants' there (`Requirement::strictest()`), or `Requirement::none()`. An application set to
+  `always` needs no requirement, but must be in the answer. A name `mfa.applications` does not hold throws.
+- Give the same answer for a tenant as your `TenantRequirement` does: share the rule between them.
+- Read every tenant at once, on the write connection, which reads already use inside the call. It is asked twice for
+  each removal, before MFA's lock on the person and under it, so take no lock and cache nothing.
+- Throw when you cannot read it whole. The removal is then not made.
+
+A removal is refused when an application that requires a factor and accepts the removed one's type would keep no usable
+factor, or when any application requires one and the person would keep no confirmed factor at all. Different
+applications may be covered by different factors. A requirement added after a removal is met as any new requirement is:
+the person must satisfy it before they are admitted to the tenant.
 
 ## Further reading
 

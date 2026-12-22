@@ -22,6 +22,7 @@ use SineMacula\Laravel\Mfa\Contracts\TenantRequirement;
 use SineMacula\Laravel\Mfa\Enums\FailureReason;
 use SineMacula\Laravel\Mfa\Exceptions\UnsupportedIdentifierException;
 use SineMacula\Laravel\Mfa\Facades\Mfa;
+use SineMacula\Laravel\Mfa\Lifecycle\RequiredFactorPolicy;
 use SineMacula\Laravel\Mfa\Models\Factor;
 use SineMacula\Laravel\Mfa\Proofs\ProofOwner;
 use SineMacula\Laravel\Mfa\Requirements\Requirement;
@@ -192,8 +193,8 @@ final class ActiveTenantResolverAdapterTest extends TestCase
     }
 
     /**
-     * A tenant requiring a factor keeps only the last one its session's person
-     * has.
+     * MFA's own policy keeps only the last factor of a person acting in a
+     * tenant that requires one.
      *
      * @param  bool  $another
      * @param  ?\SineMacula\Laravel\Mfa\Enums\FailureReason  $refusal
@@ -207,6 +208,7 @@ final class ActiveTenantResolverAdapterTest extends TestCase
         $this->app?->instance(TenantRequirement::class, new RecordsTenants);
         $this->app?->instance(TenantResolver::class, new OpenTenancy);
         $this->app?->instance(TenantAccess::class, new OpenTenancy);
+        $this->app?->bind(LastFactorPolicy::class, RequiredFactorPolicy::class);
 
         $person  = $this->createPerson();
         $session = $this->actInTenant($person, self::TENANT);
@@ -368,7 +370,7 @@ final class ActiveTenantResolverAdapterTest extends TestCase
     }
 
     /**
-     * Whether MFA's bound policy lets the person's one confirmed factor go.
+     * Whether MFA's own policy lets the person's one confirmed factor go.
      *
      * @param  \Tests\Fixtures\Models\Person  $person
      * @return bool
@@ -382,7 +384,7 @@ final class ActiveTenantResolverAdapterTest extends TestCase
 
         $factors = $model::query()->where('authenticatable_id', ProofOwner::of($person)->key)->get();
 
-        return $this->app?->make(LastFactorPolicy::class)->allowsRemoval($person, self::GUARD, $factor, $factors) ?? self::fail('The application has not booted.');
+        return $this->app?->make(RequiredFactorPolicy::class)->allowsRemoval($person, self::GUARD, $factor, $factors) ?? self::fail('The application has not booted.');
     }
 
     /**

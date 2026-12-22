@@ -22,12 +22,17 @@ All rows are transient, replace only their member's default, and are on while `i
 | MFA `SubjectTypeResolver`  | `SubjectTypeResolverAdapter`  | `IdentityContractSubjectType` | `ContextSeams` |
 | MFA `ActiveStateResolver`  | `ActiveStateResolverAdapter`  | `IdentityContractActiveState` | `ContextSeams` |
 | MFA `ApplicationResolver`  | `ApplicationResolverAdapter`  | none (while unbound)          | `ContextSeams` |
+| MFA `LastFactorPolicy`     | `LastFactorPolicyAdapter`     | `RequiredFactorPolicy`        | `ContextSeams` |
 
 - The passkey gateway is bound only while an MFA application offers the `passkey` type.
 - The passkey factor gate is mandatory and bound whenever the switch is on. A passkey enrolled as a factor stays one
   after the type is withdrawn, and on `NoPasskeyFactors` removing it would leave its factor standing.
 - The active tenant resolver is mandatory while SSO's enforcement is on or the application binds MFA's tenant
   requirement; otherwise no tenant's requirement reaches MFA.
+- The last-factor policy asks the application's `MfaRequirements`, since no member knows both a person's applications and
+  their tenants, and one answer for all of them keeps the query count flat. Unbound, it leaves the decision to MFA's
+  policy only while that policy sees everything, and throws otherwise rather than let a needed factor go. It takes no
+  lock against a requirement added meanwhile: that ends as one added just after the removal does, enforced at admission.
 
 ## Decisions
 

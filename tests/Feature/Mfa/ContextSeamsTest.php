@@ -15,6 +15,7 @@ use SineMacula\Laravel\Iam\Mfa\ActiveTenantResolverAdapter;
 use SineMacula\Laravel\Iam\Mfa\ApplicationResolverAdapter;
 use SineMacula\Laravel\Iam\Mfa\ContextSeams;
 use SineMacula\Laravel\Iam\Mfa\EventContextResolverAdapter;
+use SineMacula\Laravel\Iam\Mfa\LastFactorPolicyAdapter;
 use SineMacula\Laravel\Iam\Mfa\MfaSeams;
 use SineMacula\Laravel\Iam\Mfa\SubjectTypeResolverAdapter;
 use SineMacula\Laravel\Iam\Tenancy\TenancySeams;
@@ -25,7 +26,9 @@ use SineMacula\Laravel\Mfa\Contracts\ActiveStateResolver;
 use SineMacula\Laravel\Mfa\Contracts\ActiveTenantResolver;
 use SineMacula\Laravel\Mfa\Contracts\ApplicationResolver;
 use SineMacula\Laravel\Mfa\Contracts\EventContextResolver;
+use SineMacula\Laravel\Mfa\Contracts\LastFactorPolicy;
 use SineMacula\Laravel\Mfa\Contracts\SubjectTypeResolver;
+use SineMacula\Laravel\Mfa\Lifecycle\RequiredFactorPolicy;
 use SineMacula\Laravel\Mfa\Requirements\NoActiveTenant;
 use Tests\TestCase;
 
@@ -47,6 +50,7 @@ final class ContextSeamsTest extends TestCase
         SubjectTypeResolver::class  => SubjectTypeResolverAdapter::class,
         ActiveStateResolver::class  => ActiveStateResolverAdapter::class,
         ApplicationResolver::class  => ApplicationResolverAdapter::class,
+        LastFactorPolicy::class     => LastFactorPolicyAdapter::class,
     ];
 
     /** @var array<class-string, class-string> Each seam MFA binds, with its default. */
@@ -55,6 +59,7 @@ final class ContextSeamsTest extends TestCase
         ActiveTenantResolver::class => NoActiveTenant::class,
         SubjectTypeResolver::class  => IdentityContractSubjectType::class,
         ActiveStateResolver::class  => IdentityContractActiveState::class,
+        LastFactorPolicy::class     => RequiredFactorPolicy::class,
     ];
 
     /**

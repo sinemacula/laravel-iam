@@ -17,11 +17,13 @@ use SineMacula\Laravel\Authorization\Resolvers\NoResourceTenant;
 use SineMacula\Laravel\Iam\Authorization\AuthorizationSeams;
 use SineMacula\Laravel\Iam\Checks\Contracts\Check;
 use SineMacula\Laravel\Iam\Contracts\Memberships;
+use SineMacula\Laravel\Iam\Mfa\LastFactorPolicyAdapter;
 use SineMacula\Laravel\Iam\Mfa\MfaSeams;
 use SineMacula\Laravel\Iam\Mfa\PasskeySeams;
 use SineMacula\Laravel\Iam\Sso\SsoSeams;
 use SineMacula\Laravel\Iam\Tenancy\TenancyContracts;
 use SineMacula\Laravel\Iam\Tenancy\TenancySeams;
+use SineMacula\Laravel\Mfa\Contracts\LastFactorPolicy;
 use SineMacula\Laravel\Mfa\Enums\Operation;
 use SineMacula\Laravel\Sso\Freshness\Enums\FreshnessOperation;
 
@@ -33,7 +35,9 @@ use SineMacula\Laravel\Sso\Freshness\Enums\FreshnessOperation;
  * passkeys has a valid relying party; MFA's and SSO's operations are declared
  * in each guard's freshness; the tenant resolver is bound off its default
  * wherever a member resolves tenants, and noted while authorization may; and a
- * default resource tenant resolver is noted while people act in tenants.
+ * default resource tenant resolver is noted while people act in tenants. The
+ * application answers its MFA requirements wherever MFA alone cannot tell which
+ * application needs a factor.
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
@@ -129,6 +133,10 @@ final readonly class CrossMemberConfigurationCheck implements Check
     {
         $checks = [];
 
+        if (MfaSeams::isOn($this->config)) {
+            $checks[] = fn () => self::assertAnswerable($this->container->make(LastFactorPolicy::class));
+        }
+
         if ($this->resolvesTenants()) {
             $checks[] = fn () => $this->assertTenantsResolve();
         } elseif (AuthorizationSeams::isOn($this->config)) {
@@ -172,6 +180,24 @@ final readonly class CrossMemberConfigurationCheck implements Check
             || AuthorizationSeams::reportsWidenings($this->config)
             || (AuthorizationSeams::isOn($this->config) && $this->container->bound(Memberships::class))
             || TenancyContracts::hasTree();
+    }
+
+    /**
+     * Refuse a last-factor policy that would refuse to decide.
+     *
+     * @param  \SineMacula\Laravel\Mfa\Contracts\LastFactorPolicy  $policy
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+     * @throws \LogicException
+     */
+    private static function assertAnswerable(LastFactorPolicy $policy): void
+    {
+        if (!$policy instanceof LastFactorPolicyAdapter) {
+            return;
+        }
+
+        $policy->assertAnswerable();
     }
 
     /**
