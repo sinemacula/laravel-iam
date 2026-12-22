@@ -28,6 +28,7 @@ final readonly class RequirementTranslator
         'multifactor'                              => RequirementPart::MULTIFACTOR,
         'phishing_resistant'                       => RequirementPart::PHISHING_RESISTANCE,
         AuthenticationRequirement::ASSURANCE_LEVEL => RequirementPart::MINIMUM_LEVEL,
+        'unrestricted'                             => RequirementPart::UNRESTRICTED,
     ];
 
     /**
@@ -44,10 +45,12 @@ final readonly class RequirementTranslator
 
         foreach ($requirement->parts as $part => $maxAge) {
             $translated = match ($part) {
-                'additional_verification' => $translated->withAdditionalVerification($maxAge),
-                'multifactor'             => $translated->withMultifactor($maxAge),
-                'phishing_resistant'      => $translated->withPhishingResistance($maxAge),
-                default                   => $translated->withMinimumLevel(self::level($requirement->minimumLevel), $maxAge),
+                'additional_verification'                  => $translated->withAdditionalVerification($maxAge),
+                'multifactor'                              => $translated->withMultifactor($maxAge),
+                'phishing_resistant'                       => $translated->withPhishingResistance($maxAge),
+                AuthenticationRequirement::ASSURANCE_LEVEL => $translated->withMinimumLevel(self::level($requirement->minimumLevel), $maxAge),
+                'unrestricted'                             => $translated->withUnrestricted($maxAge),
+                default                                    => throw new \InvalidArgumentException(sprintf('The requirement part [%s] is not one MFA can require.', $part)),
             };
         }
 
