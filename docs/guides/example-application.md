@@ -461,7 +461,7 @@ use SineMacula\Laravel\Mfa\Exceptions\InsufficientAuthenticationException;
 ```
 
 `laravel-authorization` raises an exception of its own for an unmet `authentication_requirement` (see its
-[README][authorization-requirements]); this package renders it as MFA's step-up exception on Laravel's own handler, so
+[README][authorization-requirements]); this package maps it to MFA's step-up exception on Laravel's own handler, so
 the one renderer above answers both (see [Authorization](authorization.md#step-up-before-authorization)). Only an
 application with an exception handler of its own maps `laravel-authorization`'s exception itself.
 

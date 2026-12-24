@@ -162,7 +162,7 @@ session.
 
 When the only thing standing between a request and an allow is an authentication requirement,
 `laravel-authorization`'s `authorize()` and its middleware throw its `InsufficientAuthenticationException`. This package
-renders it as MFA's `InsufficientAuthenticationException`, asking for the first of its requirements MFA can express,
+maps it to MFA's `InsufficientAuthenticationException`, asking for the first of its requirements MFA can express,
 with the factors MFA offers the caller's session, so you answer one step-up exception, as MFA's
 [middleware guide][mfa-middleware-answering] shows, and only MFA produces step-up responses:
 
@@ -183,8 +183,9 @@ A refusal none of whose requirements MFA can express stays Laravel's `403`, and 
 name (`Authorization::for($account)->authorize()`): it was decided on no session, so no step-up by the caller could
 ever meet it, and only a refusal decided on the caller's own session asks for one. Either way the refusal is recorded
 as `authorization.access_denied`, denied with `insufficient_authentication` (see
-[The audit trail](audit-trail.md#authorization-decisions)). The rendering is registered on
-Laravel's own exception handler; with a handler of your own, map `laravel-authorization`'s exception yourself.
+[The audit trail](audit-trail.md#authorization-decisions)). The mapping is registered on
+Laravel's own exception handler and applies before any renderer, so a catch-all renderer of yours is given MFA's
+exception too. With a handler of your own, map `laravel-authorization`'s exception yourself.
 
 A requirement a whole route has is still MFA's route gate's to state. Put the gate before `laravel-authorization`'s
 middleware, so a request that is not signed in strongly enough is answered with a step-up before it can be denied:

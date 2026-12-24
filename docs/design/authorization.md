@@ -59,9 +59,10 @@ Declared in `Authorization\AuthorizationSeams` and switched by `iam.adapters.aut
   meets nothing.
 - `RequirementTranslator` maps each part to MFA's. A level other than `aal1`, `aal2` or `aal3`, or a part it does not
   know, throws, so the test is undecidable rather than judged as something else.
-- The step-up mapping is a render callback on Laravel's handler for the HTTP exception Laravel makes from
-  `laravel-authorization`'s refusal. It maps only a refusal decided on the caller's own session: one about a subject the
-  caller names was decided on no session, and no step-up could meet it, so it stays a 403.
+- The step-up mapping is an exception mapping on Laravel's handler, for `laravel-authorization`'s refusal. Laravel maps
+  before any render callback runs, so an application's catch-all renderer is given MFA's exception. It also maps before
+  reporting; Laravel reports neither exception. It maps only a refusal decided on the caller's own session: one about a
+  subject the caller names was decided on no session, and no step-up could meet it, so it stays a 403.
 - The session policy source answers in the contract's order and fails closed with `[]`: the scopes the subject says;
   `null` for a live session of the named guard owned by the subject's identity; the credential of a guard whose
   resolved caller is the subject; otherwise `null` for a person and `[]` for a machine or a principal whose identity

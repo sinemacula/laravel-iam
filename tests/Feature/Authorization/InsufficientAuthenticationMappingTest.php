@@ -12,6 +12,8 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Log;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\Attributes\WithConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
 use SineMacula\Laravel\Authorization\Contracts\AuthenticationRequirementChecker;
@@ -163,6 +165,32 @@ final class InsufficientAuthenticationMappingTest extends TestCase
     }
 
     /**
+     * An application's catch-all renderer is given MFA's step-up.
+     *
+     * @return void
+     */
+    #[DefineEnvironment('registerACatchAllRenderer')]
+    public function testACatchAllRendererRegisteredFirstIsGivenTheStepUp(): void
+    {
+        $this->postJson('/refund')->assertUnauthorized()->assertExactJson(['exception' => StepUp::class]);
+        $this->postJson('/void')->assertForbidden();
+    }
+
+    /**
+     * Neither the refusal nor its step-up is reported.
+     *
+     * @return void
+     */
+    public function testAStepUpIsNotReported(): void
+    {
+        $log = Log::spy();
+
+        $this->postJson('/refund')->assertUnauthorized();
+
+        $log->shouldNotHaveReceived('error');
+    }
+
+    /**
      * What MFA cannot express renders as Laravel renders it.
      *
      * @return void
@@ -205,7 +233,7 @@ final class InsufficientAuthenticationMappingTest extends TestCase
      */
     public function testTheMappingIsRegisteredOnLaravelsHandlerWheneverItIsResolved(): void
     {
-        $refusal = new HttpException(403, 'denied', self::refusal(['multifactor' => []]));
+        $refusal = self::refusal(['multifactor' => []]);
         $request = Request::create('/refund', 'POST', server: ['HTTP_ACCEPT' => 'application/json']);
 
         $later = $this->bareApplication();
@@ -261,6 +289,23 @@ final class InsufficientAuthenticationMappingTest extends TestCase
         self::assertInstanceOf(RefusingRequirementChecker::class, self::resolve($app, AuthenticationRequirementChecker::class));
 
         $this->postJson('/refund')->assertForbidden();
+    }
+
+    /**
+     * Render every exception, from before the package's provider registers.
+     *
+     * @param  \Illuminate\Foundation\Application  $app
+     * @return void
+     */
+    protected function registerACatchAllRenderer(Application $app): void
+    {
+        $app->afterResolving(Handler::class, static function (Handler $handler): void {
+
+            $handler->renderable(static fn (\Throwable $exception): JsonResponse => new JsonResponse(
+                ['exception' => $exception::class],
+                $exception instanceof HttpException ? $exception->getStatusCode() : 500,
+            ));
+        });
     }
 
     /**

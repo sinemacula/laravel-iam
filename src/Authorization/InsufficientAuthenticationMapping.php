@@ -16,12 +16,10 @@ use SineMacula\Laravel\Iam\Authorization\Translation\RequirementTranslator;
 use SineMacula\Laravel\Mfa\Context\CallerContext;
 use SineMacula\Laravel\Mfa\Exceptions\InsufficientAuthenticationException as StepUp;
 use SineMacula\Laravel\Mfa\Facades\Mfa;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * Renders `laravel-authorization`'s insufficient-authentication refusal as
- * MFA's step-up exception, when it was decided on the caller's session.
+ * Maps `laravel-authorization`'s insufficient-authentication refusal to MFA's
+ * step-up exception, when it was decided on the caller's session.
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
@@ -109,7 +107,7 @@ final readonly class InsufficientAuthenticationMapping
     }
 
     /**
-     * Register the render callback on Laravel's own handler.
+     * Register the exception mapping on Laravel's own handler.
      *
      * @param  \Illuminate\Contracts\Debug\ExceptionHandler  $handler
      * @return void
@@ -120,21 +118,20 @@ final readonly class InsufficientAuthenticationMapping
             return;
         }
 
-        // Laravel wraps an authorization exception in an HTTP one first.
-        $handler->renderable(static function (HttpException $exception, Request $request) use ($handler): ?Response {
+        // Mapped, not rendered: an application's catch-all renderer runs first.
+        $handler->map(static function (AuthorizationRefusal $refusal): \Throwable {
 
-            $refusal = $exception->getPrevious();
-
-            if (!$refusal instanceof AuthorizationRefusal) {
-                return null;
-            }
-
-            // A render callback gets no session, so read the bound resolver's.
+            // The handler passes no request or session, so read the bound ones.
             $container = Container::getInstance();
             $session   = $container->make(SubjectResolver::class)->resolve()?->session;
-            $stepUp    = $container->make(self::class)->stepUp(CallerContext::fromRequest($request), $session, $refusal);
 
-            return $stepUp === null ? null : $handler->render($request, $stepUp);
+            if (!self::isDecidedOn($session, $refusal)) {
+                return $refusal;
+            }
+
+            $caller = CallerContext::fromRequest($container->make(Request::class));
+
+            return $container->make(self::class)->stepUp($caller, $session, $refusal) ?? $refusal;
         });
     }
 }
