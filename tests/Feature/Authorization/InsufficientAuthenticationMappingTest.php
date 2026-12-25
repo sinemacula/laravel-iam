@@ -12,6 +12,7 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use Orchestra\Testbench\Attributes\WithConfig;
@@ -136,6 +137,23 @@ final class InsufficientAuthenticationMappingTest extends TestCase
     public function testARefusalAboutANamedSubjectStaysLaravels403(): void
     {
         $this->postJson('/delegate')->assertForbidden();
+    }
+
+    /**
+     * The caller is not read for a refusal decided on another session.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     * @throws \Throwable
+     */
+    public function testTheCallerIsNotReadForARefusalDecidedOnAnotherSession(): void
+    {
+        $auth = Auth::spy();
+
+        $this->app?->make(ExceptionHandler::class)->report(self::refusalIn('another-session', ['multifactor' => []]));
+
+        $auth->shouldNotHaveReceived('getDefaultDriver');
     }
 
     /**
