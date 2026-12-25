@@ -30,9 +30,9 @@
         "laravel/framework": "^12.40|^13.3",
         "sinemacula/laravel-audit-log": "^0.2",
         "sinemacula/laravel-authentication": "^0.3",
-        "sinemacula/laravel-authorization": "^0.5",
+        "sinemacula/laravel-authorization": "^0.6",
         "sinemacula/laravel-mfa": "^0.7",
-        "sinemacula/laravel-sso": "^0.2.1"
+        "sinemacula/laravel-sso": "^0.2.2"
     },
     "require-dev": {
         "brianium/paratest": "^7.20",
