@@ -256,6 +256,26 @@ final class VerifiedSignInRecorderAdapterTest extends TestCase
     }
 
     /**
+     * A person is verified again on a guard whose refresh token travels in a
+     * cookie.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAPersonIsVerifiedOnAGuardWithARefreshCookie(): void
+    {
+        $this->app?->make('config')->set('auth.guards.' . self::GUARD . '.refresh_token', ['transport' => 'cookie', 'cookie' => ['path' => '/auth']]);
+
+        $person = $this->createPerson();
+
+        $this->actingAsVerified($person, AssuranceLevel::AAL2);
+        $this->actingAsVerified($person, AssuranceLevel::AAL2);
+
+        $this->getJson('/verified/aal2')->assertOk();
+    }
+
+    /**
      * A verified person can be verified again with the factor already enrolled.
      *
      * @return void
