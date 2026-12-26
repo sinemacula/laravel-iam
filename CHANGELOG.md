@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.1](https://github.com/sinemacula/laravel-iam/compare/v0.7.0...v0.7.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* allow laravel-authorization 0.6 and require laravel-sso 0.2.2 ([#260](https://github.com/sinemacula/laravel-iam/issues/260)) ([37adf53](https://github.com/sinemacula/laravel-iam/commit/37adf534867a42d078ff4a4b8541c71305c69b57))
+* ask for a step-up when an application renders every exception itself ([#261](https://github.com/sinemacula/laravel-iam/issues/261)) ([77bbef3](https://github.com/sinemacula/laravel-iam/commit/77bbef354a2e8f691f9fdb47bb2ae41eb85bac9e))
+* require laravel-authorization 0.7 ([#263](https://github.com/sinemacula/laravel-iam/issues/263)) ([c507d71](https://github.com/sinemacula/laravel-iam/commit/c507d718b482cdd600f5975b2e622945afde924c))
+
 ## [0.7.0](https://github.com/sinemacula/laravel-iam/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
