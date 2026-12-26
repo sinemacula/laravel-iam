@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/sinemacula/laravel-iam/compare/v0.7.1...v0.7.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* let test callers sign in on a guard with a refresh cookie ([#264](https://github.com/sinemacula/laravel-iam/issues/264)) ([b2739b4](https://github.com/sinemacula/laravel-iam/commit/b2739b499bb682469f2eb6f76028003faee61a0f))
+
 ## [0.7.1](https://github.com/sinemacula/laravel-iam/compare/v0.7.0...v0.7.1) (2026-12-26)
 
 
