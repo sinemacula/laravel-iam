@@ -7,6 +7,7 @@ namespace SineMacula\Laravel\Iam\Testing;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Config;
 use SineMacula\Laravel\Authentication\Contracts\EloquentSession;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
 use SineMacula\Laravel\Authentication\Contracts\Principal;
@@ -54,6 +55,9 @@ final readonly class CallerSignIn
 
     /** @var string The caller's user agent. */
     public const string CLIENT_AGENT = 'laravel-iam-testing';
+
+    /** @var string The API's own origin, which the caller's page shares. */
+    private const string CLIENT_ORIGIN = 'https://api.iam.test';
 
     /**
      * Constructor.
@@ -107,7 +111,7 @@ final readonly class CallerSignIn
         CallerSession $session,
         ?AssuranceLevel $verified = null,
     ): EloquentSession&Model {
-        $context = new SignInContext(self::client(), principal: $principal, tenant: $tenant === null ? null : TenantSelection::of($tenant));
+        $context = new SignInContext(self::client($guard), principal: $principal, tenant: $tenant === null ? null : TenantSelection::of($tenant));
 
         return $this->transaction->run(function () use ($identity, $guard, $session, $verified, $context): EloquentSession&Model {
             $result = $this->completed($this->attempt($identity, $guard, $session, $context), $guard, $session, $verified, $context->client);
@@ -160,13 +164,20 @@ final readonly class CallerSignIn
     }
 
     /**
-     * The client every test caller signs in from.
+     * The client every test caller signs in to the guard from: a page of the
+     * API's own site, as a guard with a refresh cookie requires.
      *
+     * @param  string  $guard
      * @return \SineMacula\Laravel\Authentication\Http\ClientContext
      */
-    public static function client(): ClientContext
+    public static function client(string $guard): ClientContext
     {
-        return new ClientContext(self::CLIENT_IP, self::CLIENT_AGENT);
+        $header = Config::string(
+            "auth.guards.{$guard}.refresh_token.cookie.csrf_header",
+            static fn (): string => Config::string('authentication.refresh_token.cookie.csrf_header'),
+        );
+
+        return new ClientContext(self::CLIENT_IP, self::CLIENT_AGENT, self::CLIENT_ORIGIN, self::CLIENT_ORIGIN, [$header]);
     }
 
     /**

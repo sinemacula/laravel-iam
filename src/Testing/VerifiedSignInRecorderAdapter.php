@@ -115,7 +115,7 @@ final class VerifiedSignInRecorderAdapter implements VerifiedSignInRecorder
         $this->waiting = [];
 
         $factor  = new FirstFactor($this->current->identity($identity), new Channel(ChannelKind::PASSWORD), methods: [self::AMR]);
-        $context = new SignInContext(CallerSignIn::client());
+        $context = new SignInContext(CallerSignIn::client($application));
 
         return self::asOf($at, fn (): string => $this->transaction->run(
             fn (): string => $this->begun($this->current->sessions($application)->start($factor, null, self::METHOD, $context), $application),
@@ -244,7 +244,7 @@ final class VerifiedSignInRecorderAdapter implements VerifiedSignInRecorder
 
         self::asOf($proof->provedAt, fn () => $this->transaction->run(function () use ($application, $credential, $proof): void {
 
-            $result = $this->completion->satisfy($this->completion->pending($application, $credential), $proof, CallerSignIn::client());
+            $result = $this->completion->satisfy($this->completion->pending($application, $credential), $proof, CallerSignIn::client($application));
 
             self::actOn($result->session->record ?? throw new \LogicException(sprintf(self::STILL_PENDING, $application, CallerSignIn::reason($result))), $application);
         }));

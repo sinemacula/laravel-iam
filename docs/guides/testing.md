@@ -95,6 +95,10 @@ The guard must allow the session's method (`external_provider`, through SSO), an
 identity acted as. One refused, still pending, or signed in as another identity, throws a `LogicException` naming the
 reason, and whatever it wrote is rolled back, so a test never acts on, or leaves behind, a session it did not mean to.
 
+On a guard whose refresh token travels in a cookie, the person signs in as from a page of the API's own site, with the
+guard's CSRF header. Only the sign-in does: a request your test sends to a refresh or sign-out endpoint of that guard
+carries its own `Origin` and header.
+
 ### A person who already holds a factor
 
 Under an application that requires a further factor of a person who holds one (`mfa.applications.<guard>.requirement` of

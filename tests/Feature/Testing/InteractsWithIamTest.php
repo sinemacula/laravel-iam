@@ -354,6 +354,42 @@ final class InteractsWithIamTest extends TestCase
     }
 
     /**
+     * The CSRF header of a cookie guard: the package's, or the guard's own.
+     *
+     * @return iterable<string, array{array<string, string>, ?string}>
+     */
+    public static function cookieGuards(): iterable
+    {
+        yield 'the default header' => [[], 'X-Requested-With'];
+        yield 'a header of the guard\'s own' => [['csrf_header' => 'X-Console'], 'X-Requested-With'];
+        yield 'a header of the guard\'s own, with no default' => [['csrf_header' => 'X-Console'], null];
+    }
+
+    /**
+     * A person signs in, and completes a pending sign-in, on a guard whose
+     * refresh token travels in a cookie.
+     *
+     * @param  array<string, string>  $cookie
+     * @param  ?string  $default
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    #[DataProvider('cookieGuards')]
+    public function testAPersonIsSignedInOnAGuardWithARefreshCookie(array $cookie, ?string $default): void
+    {
+        $this->app?->make('config')->set('authentication.refresh_token.cookie.csrf_header', $default);
+        $this->app?->make('config')->set('auth.guards.' . self::GUARD . '.refresh_token', ['transport' => 'cookie', 'cookie' => ['path' => '/auth', ...$cookie]]);
+
+        $person = $this->createPerson();
+
+        $this->actingAsCaller($person)->getJson(self::TENANT_ROUTE)->assertOk();
+
+        $this->actingAsCaller($person, session: self::withPassword($person), verified: AssuranceLevel::AAL2)->getJson(self::AAL2_ROUTE)->assertOk();
+        $this->actingAsCaller($person, session: self::withPassword($person))->getJson(self::AAL2_ROUTE)->assertOk();
+    }
+
+    /**
      * The session uses the principal and method given.
      *
      * @return void
