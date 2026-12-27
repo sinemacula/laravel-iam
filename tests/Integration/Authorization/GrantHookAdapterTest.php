@@ -17,6 +17,7 @@ use SineMacula\Laravel\Authentication\Tenancy\ResolveNoTenant;
 use SineMacula\Laravel\Authorization\Administration\ActingContext;
 use SineMacula\Laravel\Authorization\Contracts\GrantHook;
 use SineMacula\Laravel\Authorization\Exceptions\TransactionConflictException;
+use SineMacula\Laravel\Authorization\Hooks\GrantedTarget;
 use SineMacula\Laravel\Authorization\Hooks\GrantWidening;
 use SineMacula\Laravel\Authorization\Hooks\ListedGrantHooks;
 use SineMacula\Laravel\Authorization\Hooks\ProposedGrant;
@@ -284,7 +285,7 @@ final class GrantHookAdapterTest extends TestCase
     {
         $hook     = $this->resolved(GrantHook::class);
         $identity = new Reference($this->person()->getMorphClass(), '999999');
-        $grant    = new ProposedGrant('authorization:role.grant', new Reference('role', '1'), null, null, false, null);
+        $grant    = new ProposedGrant('authorization:role.grant', new GrantedTarget('role', '1'), null, null, false, null);
 
         self::assertInstanceOf(GrantHookAdapter::class, $hook);
 
@@ -304,8 +305,8 @@ final class GrantHookAdapterTest extends TestCase
     {
         $hook     = $this->resolved(GrantHook::class);
         $identity = Reference::of($this->person());
-        $own      = new ProposedGrant('authorization:role.grant', new Reference('role', '1'), new Reference(self::TENANT_TYPE, self::OTHER_TENANT), null, false, null);
-        $other    = new ProposedGrant('authorization:role.grant', new Reference('role', '1'), new Reference(self::TENANT_TYPE, self::TENANT), null, false, null);
+        $own      = new ProposedGrant('authorization:role.grant', new GrantedTarget('role', '1'), new Reference(self::TENANT_TYPE, self::OTHER_TENANT), null, false, null);
+        $other    = new ProposedGrant('authorization:role.grant', new GrantedTarget('role', '1'), new Reference(self::TENANT_TYPE, self::TENANT), null, false, null);
 
         self::assertInstanceOf(GrantHookAdapter::class, $hook);
 
@@ -344,7 +345,7 @@ final class GrantHookAdapterTest extends TestCase
     {
         $hook      = $this->resolved(GrantHook::class);
         $identity  = Reference::of($this->person());
-        $grant     = new ProposedGrant('authorization:role.grant', new Reference('role', '1'), new Reference(self::TENANT_TYPE, self::TENANT), null, false, null);
+        $grant     = new ProposedGrant('authorization:role.grant', new GrantedTarget('role', '1'), new Reference(self::TENANT_TYPE, self::TENANT), null, false, null);
         $operation = new Operation('operation-1', null, new \DateTimeImmutable, ip: $ip, userAgent: $userAgent);
 
         /** @var \ArrayObject<int, \SineMacula\Laravel\Sso\Events\LinkSuspended> $suspended */
