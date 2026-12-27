@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/sinemacula/laravel-iam/compare/v0.7.2...v0.7.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* require laravel-mfa 0.8 and laravel-authorization 0.8 ([#267](https://github.com/sinemacula/laravel-iam/issues/267)) ([2202a97](https://github.com/sinemacula/laravel-iam/commit/2202a977a3e1ca87cbac68d3ad3e0ddf190e9059))
+
 ## [0.7.2](https://github.com/sinemacula/laravel-iam/compare/v0.7.1...v0.7.2) (2026-12-26)
 
 
