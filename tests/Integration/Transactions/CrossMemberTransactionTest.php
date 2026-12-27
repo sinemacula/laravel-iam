@@ -47,7 +47,7 @@ final class CrossMemberTransactionTest extends TestCase
     /** @var int How long either side waits for the other, in seconds. */
     private const int SIGNAL_TIMEOUT_SECONDS = 10;
 
-    /** @var int How long to wait between looks at the other side's session, beyond MySQL's 0.1s `innodb_trx` cache. */
+    /** @var int How long to wait between looks at the other side's session, in microseconds. */
     private const int LOCK_WAIT_POLL_MICROSECONDS = 150000;
 
     /**
@@ -541,7 +541,8 @@ final class CrossMemberTransactionTest extends TestCase
     {
         $query = $observer->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql'
             ? 'select count(*) from pg_stat_activity where pid = ? and wait_event_type = \'Lock\''
-            : 'select count(*) from information_schema.innodb_trx where trx_mysql_thread_id = ? and trx_state = \'LOCK WAIT\'';
+            : 'select count(*) from performance_schema.data_lock_waits as waits'
+                . ' join performance_schema.threads as threads on threads.thread_id = waits.requesting_thread_id where threads.processlist_id = ?';
 
         $statement = $observer->prepare($query);
         $deadline  = microtime(true) + self::SIGNAL_TIMEOUT_SECONDS;
