@@ -75,7 +75,7 @@ final class FactorChangeLockOrderTest extends TestCase
     /** @var string The connection the test watches the worker's lock wait through. */
     private const string OBSERVER = 'observer';
 
-    /** @var int How long to wait between looks at the worker, in microseconds: longer than the tenth of a second MySQL serves `innodb_trx` from a cache. */
+    /** @var int How long to wait between looks at the worker, in microseconds. */
     private const int POLL_INTERVAL = 150000;
 
     /** @var int How many times to look for the worker waiting on the lock. */
@@ -1278,7 +1278,8 @@ final class FactorChangeLockOrderTest extends TestCase
 
         $query = $observer->getDriverName() === 'pgsql'
             ? 'select count(*) from pg_stat_activity where pid = ? and wait_event_type = \'Lock\''
-            : 'select count(*) from information_schema.innodb_trx where trx_mysql_thread_id = ? and trx_state = \'LOCK WAIT\'';
+            : 'select count(*) from performance_schema.data_lock_waits as waits'
+                . ' join performance_schema.threads as threads on threads.thread_id = waits.requesting_thread_id where threads.processlist_id = ?';
 
         for ($poll = 0; $poll < self::POLLS; $poll++) {
 
