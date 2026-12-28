@@ -14,6 +14,7 @@ use Orchestra\Testbench\Attributes\WithConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\Contracts\EloquentSession;
+use SineMacula\Laravel\Authentication\Events\Enums\FailureReason as AuthenticationFailureReason;
 use SineMacula\Laravel\Authentication\Events\SteppedUp;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ChannelKind as AuthenticationChannelKind;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind as AuthenticationProofKind;
@@ -353,6 +354,7 @@ final class StepUpAdapterTest extends TestCase
         $refusal = self::assertNotAccepted(fn (): mixed => $this->adapter()->stepUp(self::callerOf($person), $this->verifiedResult($person, $this->signInReference($stranger))));
 
         self::assertSame('laravel-authentication refused the step-up: [proof_binding_mismatch].', $refusal->getMessage());
+        self::assertSame(AuthenticationFailureReason::PROOF_BINDING_MISMATCH, $refusal->cause);
         self::assertCount(1, $this->proofsOf($stranger));
         self::assertCount(1, $this->proofsOf($session));
     }
@@ -373,6 +375,7 @@ final class StepUpAdapterTest extends TestCase
         $refusal = self::assertNotAccepted(fn (): mixed => $this->adapter()->stepUp(self::callerOf($person), $result));
 
         self::assertSame('laravel-authentication refused the step-up: [proof_invalid].', $refusal->getMessage());
+        self::assertSame(AuthenticationFailureReason::PROOF_INVALID, $refusal->cause);
         self::assertCount(1, $this->proofsOf($session));
     }
 
@@ -393,6 +396,7 @@ final class StepUpAdapterTest extends TestCase
         $refusal = self::assertNotAccepted(fn (): mixed => $this->adapter()->stepUp(self::callerOf($person), $this->verifiedResult($person, $this->signInReference($session))));
 
         self::assertSame('laravel-authentication refused the step-up: [session_revoked].', $refusal->getMessage());
+        self::assertSame(AuthenticationFailureReason::SESSION_REVOKED, $refusal->cause);
         self::assertSame([], $this->proofsOf($session));
     }
 
@@ -466,6 +470,7 @@ final class StepUpAdapterTest extends TestCase
         $refusal = self::assertNotAccepted(fn (): mixed => $this->adapter()->stepUp(self::callerOf($person), $this->verifiedResult($person, '987654')));
 
         self::assertSame('laravel-authentication refused the step-up: [session_unknown].', $refusal->getMessage());
+        self::assertSame(AuthenticationFailureReason::SESSION_UNKNOWN, $refusal->cause);
     }
 
     /**

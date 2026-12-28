@@ -95,6 +95,8 @@ removed factor would leave the identity's other sessions standing.
   `OperationRefusedException` (`not_accepted` for the step-up and pending completion, `not_fresh` for the factor-change
   gate, with authentication's reason in the detail), `ProofRefusedException` from `record()`, and
   `UnresolvedReferenceException` or `SessionMismatchException` for a guard, session or identity that cannot be resolved.
+  When authentication itself refuses the step-up or completion, its `FailureReason` is also the exception's `cause`,
+  which the failed result answers from `cause()`.
 - Lock order: MFA's identity state, then its factors, then `laravel-authentication`'s session row, then its proofs. A
   removal then takes the identity's other sessions' rows in `factorRemoved()`. Adapters that only read (the policy, the
   requirement check, the pending session resolver) take no lock of their own; asked current through the freshness gate,

@@ -90,9 +90,12 @@ final readonly class PendingCompletionAdapter implements PendingCompletion
         $proven      = $this->proofs->toResult($result, $identity);
         $outcome     = $this->sessions->sessions($application)->satisfy(self::credential($pending), $proven, ClientTranslator::toAuthentication($caller->client));
 
-        $refusal = sprintf('laravel-authentication refused the proof as [%s].', $outcome->reason?->value);
+        if ($outcome->isFailed()) {
 
-        OperationRefusedException::unless(!$outcome->isFailed(), FailureReason::NOT_ACCEPTED, $refusal);
+            $refusal = sprintf('laravel-authentication refused the proof as [%s].', $outcome->reason?->value);
+
+            throw new OperationRefusedException(FailureReason::NOT_ACCEPTED, $refusal, cause: $outcome->reason);
+        }
 
         $this->decisions->authenticationChanged($identity, $pending->sessionId);
 
