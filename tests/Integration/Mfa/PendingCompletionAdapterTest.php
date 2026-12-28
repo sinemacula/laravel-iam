@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\AuthManager;
 use SineMacula\Laravel\Authentication\Contracts\ContextualGuard;
 use SineMacula\Laravel\Authentication\Contracts\RequirementCheck as AuthenticationRequirementCheck;
+use SineMacula\Laravel\Authentication\Events\Enums\FailureReason as AuthenticationFailureReason;
 use SineMacula\Laravel\Authentication\Events\SignedIn;
 use SineMacula\Laravel\Authentication\Proofs\Channel as AuthenticationChannel;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ChannelKind as AuthenticationChannelKind;
@@ -355,7 +356,11 @@ final class PendingCompletionAdapterTest extends TestCase
 
         $result = $this->verified($pending, $proof);
 
-        self::assertRefused('laravel-authentication refused the proof as [proof_invalid].', fn (): mixed => $this->completeInTransaction($pending, $result));
+        self::assertRefused(
+            'laravel-authentication refused the proof as [proof_invalid].',
+            fn (): mixed => $this->completeInTransaction($pending, $result),
+            AuthenticationFailureReason::PROOF_INVALID,
+        );
         self::assertSame([], $this->pendingContextFor($credential)->proofs);
         self::assertNull($this->guard()->session());
     }
@@ -423,7 +428,11 @@ final class PendingCompletionAdapterTest extends TestCase
             return $this->pendingCompleter()->complete(CallerContext::forPending($pending, $client), $result);
         };
 
-        self::assertRefused('laravel-authentication refused the proof as [cross_site_request].', static fn (): mixed => DB::transaction($completion));
+        self::assertRefused(
+            'laravel-authentication refused the proof as [cross_site_request].',
+            static fn (): mixed => DB::transaction($completion),
+            AuthenticationFailureReason::CROSS_SITE_REQUEST,
+        );
 
         self::assertSame(0, VerificationGeneration::current($person));
         self::assertSame([], $this->pendingContextFor($credential)->proofs);
@@ -485,7 +494,11 @@ final class PendingCompletionAdapterTest extends TestCase
 
         $again = $this->verified($pending, $this->factorProof($pending, factor: 'factor-2'));
 
-        self::assertRefused('laravel-authentication refused the proof as [pending_invalid].', fn (): mixed => $this->completeInTransaction($pending, $again));
+        self::assertRefused(
+            'laravel-authentication refused the proof as [pending_invalid].',
+            fn (): mixed => $this->completeInTransaction($pending, $again),
+            AuthenticationFailureReason::PENDING_INVALID,
+        );
     }
 
     /**
@@ -502,7 +515,11 @@ final class PendingCompletionAdapterTest extends TestCase
         $pending = self::keeping($this->pendingContextFor($this->signInPending($person)), $other);
         $result  = $this->verified($pending, $this->factorProof($pending));
 
-        self::assertRefused('laravel-authentication refused the proof as [proof_binding_mismatch].', fn (): mixed => $this->completeInTransaction($pending, $result));
+        self::assertRefused(
+            'laravel-authentication refused the proof as [proof_binding_mismatch].',
+            fn (): mixed => $this->completeInTransaction($pending, $result),
+            AuthenticationFailureReason::PROOF_BINDING_MISMATCH,
+        );
         self::assertSame([], $this->pendingContextFor($other)->proofs);
     }
 
@@ -1038,13 +1055,15 @@ final class PendingCompletionAdapterTest extends TestCase
     }
 
     /**
-     * Assert the call is refused as `not_accepted` with the detail given.
+     * Assert the call is refused as `not_accepted` with the detail and cause
+     * given.
      *
      * @param  string  $detail
      * @param  \Closure(): mixed  $call
+     * @param  ?\SineMacula\Laravel\Authentication\Events\Enums\FailureReason  $cause
      * @return void
      */
-    private static function assertRefused(string $detail, \Closure $call): void
+    private static function assertRefused(string $detail, \Closure $call, ?AuthenticationFailureReason $cause = null): void
     {
         try {
             $call();
@@ -1054,6 +1073,7 @@ final class PendingCompletionAdapterTest extends TestCase
             self::assertSame(FailureReason::NOT_ACCEPTED, $exception->reason);
             self::assertFalse($exception->byPackage);
             self::assertSame($detail, $exception->getMessage());
+            self::assertSame($cause, $exception->cause);
         }
     }
 }

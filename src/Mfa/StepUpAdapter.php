@@ -78,7 +78,7 @@ final readonly class StepUpAdapter implements StepUp
         $token  = $sessions->stepUp($proven, ClientTranslator::toAuthentication($caller->client));
 
         if (!$token->isIssued()) {
-            throw self::refused(sprintf('laravel-authentication refused the step-up: [%s].', $token->reason->value ?? ''));
+            throw self::refused(sprintf('laravel-authentication refused the step-up: [%s].', $token->reason->value ?? ''), $token->reason);
         }
 
         $this->decisions->authenticationChanged($identity, $proof->binding->sessionId);
@@ -90,10 +90,11 @@ final readonly class StepUpAdapter implements StepUp
      * The refusal of a result the session cannot take.
      *
      * @param  string  $detail
+     * @param  ?\BackedEnum  $cause
      * @return \SineMacula\Laravel\Mfa\Exceptions\OperationRefusedException
      */
-    private static function refused(string $detail): OperationRefusedException
+    private static function refused(string $detail, ?\BackedEnum $cause = null): OperationRefusedException
     {
-        return new OperationRefusedException(FailureReason::NOT_ACCEPTED, $detail);
+        return new OperationRefusedException(FailureReason::NOT_ACCEPTED, $detail, cause: $cause);
     }
 }
