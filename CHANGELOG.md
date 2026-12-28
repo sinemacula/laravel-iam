@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/sinemacula/laravel-iam/compare/v0.7.3...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* carry laravel-authentication's reason on a refused sign-in or step-up ([#269](https://github.com/sinemacula/laravel-iam/issues/269)) ([4d79156](https://github.com/sinemacula/laravel-iam/commit/4d7915679aec0d964cfc162482891d8a67968ddd))
+
 ## [0.7.3](https://github.com/sinemacula/laravel-iam/compare/v0.7.2...v0.7.3) (2026-12-27)
 
 
