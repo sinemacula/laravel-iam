@@ -137,6 +137,17 @@ Removing a factor ends every other session of the identity and voids the current
 resetting an identity ends all of its sessions. When the current session is returned to pending, the removal's
 `completion()` carries its new pending credential back to the client. See MFA's [lifecycle guide][mfa-lifecycle].
 
+To make a person verify again for a reason of your own, end their sessions, which signs them out on every guard and
+cancels their pending identifier changes. MFA's `VerificationGeneration::advance()` does not do it here:
+`laravel-authentication` keeps the proofs and decides which count.
+
+```php
+use SineMacula\Laravel\Authentication\Events\Enums\RevocationReason;
+use SineMacula\Laravel\Authentication\Facades\Auth;
+
+Auth::sessions()->revokeSessions($identity, RevocationReason::REVOKED);
+```
+
 A person keeps a usable factor for every application that requires one of them, whichever application the removal is
 made from: one set to `always`, or one where the person or a tenant of theirs requires something. MFA cannot tell which
 applications and tenants a person belongs to, so answer it by binding `SineMacula\Laravel\Iam\Contracts\MfaRequirements`
