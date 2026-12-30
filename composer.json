@@ -30,7 +30,7 @@
         "laravel/framework": "^12.40|^13.3",
         "sinemacula/laravel-audit-log": "^0.2",
         "sinemacula/laravel-authentication": "^0.4",
-        "sinemacula/laravel-authorization": "^0.8",
+        "sinemacula/laravel-authorization": "^0.9",
         "sinemacula/laravel-mfa": "^0.9",
         "sinemacula/laravel-sso": "^0.2.2"
     },
