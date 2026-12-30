@@ -35,6 +35,9 @@ enum AuthenticationActivity: string implements ListsProperties
     // A password reset, or a request for one, was refused
     case PASSWORD_RESET_FAILED = 'authentication.password_reset_failed';
 
+    // A requested password reset was about to be sent to its identity
+    case PASSWORD_RESET_REQUESTED = 'authentication.password_reset_requested';
+
     // A change of identifier, or a request for one, was refused
     case IDENTIFIER_CHANGE_FAILED = 'authentication.identifier_change_failed';
 
@@ -118,7 +121,8 @@ enum AuthenticationActivity: string implements ListsProperties
             self::EXTERNAL_RESULT_UNLINKED    => ['method', 'connection_id', 'issuer'],
             self::IDENTIFIER_CHANGE_REQUESTED => ['type', 'expires_at'],
             self::IDENTIFIER_CHANGED,
-            self::IDENTIFIER_VERIFIED => ['type'],
+            self::IDENTIFIER_VERIFIED      => ['type'],
+            self::PASSWORD_RESET_REQUESTED => ['type', 'purpose', 'request_id', 'requested_at', 'expires_at'],
             self::PASSWORD_SET,
             self::PASSWORD_CHANGED,
             self::PASSWORD_ESTABLISHED,

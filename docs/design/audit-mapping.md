@@ -53,8 +53,8 @@ package only describes. The storage connection is in `storage-and-transactions.m
   recorded once each.
 - The actor follows `Mappers\Enums\Attribution`:
   - `SUBJECT`: the identity acted for itself, such as a sign-in or its own session change.
-  - `NOBODY`: every refusal, since its author was never proven, and what a member did by itself, such as an expiry, a
-    detected replay or a lockout.
+  - `NOBODY`: every refusal and password reset request, since its author was never proven, and what a member did by
+    itself, such as an expiry, a detected replay or a lockout.
   - `CALLER`: left to the contributors where the member does not say who acted, such as a revocation, an API key
     managed or an SSO administration call with no acting identity.
   - An operator the event names (MFA's `Actor`, SSO's acting identity) is the actor whatever the attribution says.
