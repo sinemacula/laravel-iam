@@ -9,6 +9,7 @@ use SineMacula\Laravel\AuditLog\Records\PendingRecord;
 use SineMacula\Laravel\AuditLog\Records\Reference;
 use SineMacula\Laravel\Authorization\Contracts\AuthorizationMutation;
 use SineMacula\Laravel\Authorization\Enums\MutationOperation;
+use SineMacula\Laravel\Authorization\Enums\OperationCause;
 use SineMacula\Laravel\Authorization\Evaluation\Enums\DecisionReport;
 use SineMacula\Laravel\Authorization\Evaluation\StatementReference;
 use SineMacula\Laravel\Authorization\Events\DecisionEvaluated;
@@ -236,7 +237,12 @@ final readonly class AuthorizationEventMapper implements EventMapper
 
         $about = self::reference($event->subject());
 
-        self::attribute($record, $event->operationId(), $event->actor(), $event->actorIdentity());
+        self::correlate($record, $event->operationId());
+
+        if (!self::isLeftToCaller($event)) {
+            self::attribute($record, $event->actor(), $event->actorIdentity());
+        }
+
         $this->place($record, $about, $event->tenant(), $event->operationId());
 
         $covered = array_filter(
@@ -293,7 +299,8 @@ final readonly class AuthorizationEventMapper implements EventMapper
             'protected_operation' => $event->protectedOperation,
         ]));
 
-        self::attribute($record, $call->id, $call->actor, $call->identity);
+        self::correlate($record, $call->id);
+        self::attribute($record, $call->actor, $call->identity);
 
         return $this->place($record, self::reference($event->record), $event->tenant, $call->id);
     }
@@ -319,10 +326,45 @@ final readonly class AuthorizationEventMapper implements EventMapper
     }
 
     /**
-     * Correlate the record with its call and name the call's actor.
+     * Whether the change followed from a deletion and names no one, so its
+     * actor is whoever audit-log finds the deletion ran for.
+     *
+     * @param  \SineMacula\Laravel\Authorization\Contracts\AuthorizationMutation  $event
+     * @return bool
+     */
+    private static function isLeftToCaller(AuthorizationMutation $event): bool
+    {
+        return $event->cause() === OperationCause::GRANTEE_DELETED
+            && $event->isTrusted()
+            && $event->actor()         === null
+            && $event->actorIdentity() === null;
+    }
+
+    /**
+     * Correlate the record with its call.
      *
      * @param  \SineMacula\Laravel\AuditLog\Records\PendingRecord  $record
      * @param  string  $operationId
+     * @return void
+     *
+     * @throws \InvalidArgumentException
+     * @throws \LogicException
+     */
+    private static function correlate(PendingRecord $record, string $operationId): void
+    {
+        $correlation = Correlation::authorizationOperation($operationId);
+
+        if ($correlation === null) {
+            return;
+        }
+
+        $record->correlatedWith($correlation);
+    }
+
+    /**
+     * Name the call's actor, or explicitly no one.
+     *
+     * @param  \SineMacula\Laravel\AuditLog\Records\PendingRecord  $record
      * @param  ?\SineMacula\Laravel\Authorization\Support\Reference  $actor
      * @param  ?\SineMacula\Laravel\Authorization\Support\Reference  $identity
      * @return void
@@ -330,14 +372,8 @@ final readonly class AuthorizationEventMapper implements EventMapper
      * @throws \InvalidArgumentException
      * @throws \LogicException
      */
-    private static function attribute(PendingRecord $record, string $operationId, ?AuthorizationReference $actor, ?AuthorizationReference $identity): void
+    private static function attribute(PendingRecord $record, ?AuthorizationReference $actor, ?AuthorizationReference $identity): void
     {
-        $correlation = Correlation::authorizationOperation($operationId);
-
-        if ($correlation !== null) {
-            $record->correlatedWith($correlation);
-        }
-
         $principal = self::reference($actor);
         $person    = self::reference($identity);
 

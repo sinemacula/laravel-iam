@@ -28,9 +28,9 @@
         "ext-openssl": "*",
         "ext-zlib": "*",
         "laravel/framework": "^12.40|^13.3",
-        "sinemacula/laravel-audit-log": "^0.2",
+        "sinemacula/laravel-audit-log": "^0.3",
         "sinemacula/laravel-authentication": "^0.5",
-        "sinemacula/laravel-authorization": "^0.9",
+        "sinemacula/laravel-authorization": "^0.10",
         "sinemacula/laravel-mfa": "^0.10",
         "sinemacula/laravel-sso": "^0.2.2"
     },
