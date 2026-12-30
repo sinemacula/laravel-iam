@@ -21,7 +21,7 @@ final class OperationTenants
     /** @var ?string The operation the resolved tenants belong to. */
     private ?string $operationId = null;
 
-    /** @var array<string, array<array-key, true>> The ids resolved in the operation, by tenant type. */
+    /** @var array<string, array<array-key, string>> The ids resolved in the operation, by tenant type. */
     private array $resolved = [];
 
     /**
@@ -51,11 +51,6 @@ final class OperationTenants
             $this->resolved    = [];
         }
 
-        if (!isset($this->resolved[$tenant->type][$tenant->id])) {
-            $this->tenants->idOf($tenant);
-            $this->resolved[$tenant->type][$tenant->id] = true;
-        }
-
-        return $tenant->id;
+        return $this->resolved[$tenant->type][$tenant->id] ??= $this->tenants->idOf($tenant);
     }
 }
