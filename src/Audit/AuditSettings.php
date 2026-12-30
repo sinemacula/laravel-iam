@@ -19,6 +19,9 @@ final readonly class AuditSettings
     /** @var string The configuration key of the mappers' switch. */
     public const string MAPPERS = 'iam.audit.mappers';
 
+    /** @var string The configuration key of the successful refreshes' switch. */
+    public const string REFRESHES = 'iam.audit.refreshes';
+
     /** @var string The key of audit-log's rule refusing a code no definition registers. */
     public const string REQUIRE_REGISTERED = 'audit-log.definitions.require_registered';
 
@@ -29,7 +32,7 @@ final readonly class AuditSettings
      */
     public function __construct(
 
-        /** The configuration both settings are read from. */
+        /** The configuration the settings are read from. */
         private Repository $config,
     ) {}
 
@@ -41,9 +44,17 @@ final readonly class AuditSettings
      */
     public function mapsEvents(): bool
     {
-        $value = $this->config->get(self::MAPPERS);
+        return $this->isOn(self::MAPPERS);
+    }
 
-        return $value === null || $value === '' || (filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true);
+    /**
+     * Whether the mappers record successful token refreshes.
+     *
+     * @return bool
+     */
+    public function recordsRefreshes(): bool
+    {
+        return $this->isOn(self::REFRESHES);
     }
 
     /**
@@ -54,5 +65,18 @@ final readonly class AuditSettings
     public function refusesUnregisteredCodes(): bool
     {
         return $this->config->get(self::REQUIRE_REGISTERED, false) === true;
+    }
+
+    /**
+     * Whether the switch is on: it is, unless it says off.
+     *
+     * @param  string  $key
+     * @return bool
+     */
+    private function isOn(string $key): bool
+    {
+        $value = $this->config->get($key);
+
+        return $value === null || $value === '' || (filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true);
     }
 }

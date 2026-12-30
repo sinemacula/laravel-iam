@@ -22,8 +22,14 @@ use SineMacula\Laravel\AuditLog\Facades\AuditLog;
 use SineMacula\Laravel\AuditLog\Listeners\CaptureMappedEvent;
 use SineMacula\Laravel\AuditLog\Records\EventCode;
 use SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent;
+use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
+use SineMacula\Laravel\Authentication\Events\Enums\AuthenticationFlow;
+use SineMacula\Laravel\Authentication\Events\Enums\FailureReason;
+use SineMacula\Laravel\Authentication\Events\Enums\RevocationReason;
 use SineMacula\Laravel\Authentication\Events\EventContext as AuthenticationContext;
+use SineMacula\Laravel\Authentication\Events\Refreshed;
 use SineMacula\Laravel\Authentication\Events\SessionCreated;
+use SineMacula\Laravel\Authentication\Events\SessionRevoked;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
 use SineMacula\Laravel\Authorization\Contracts\AuthorizationEvent;
 use SineMacula\Laravel\Authorization\Events\DecisionEvaluated;
@@ -178,6 +184,42 @@ final class AuditRegistrationsTest extends TestCase
                 self::assertFalse($this->catalogue()->isRegistered(EventCode::of($case)));
             }
         }
+    }
+
+    /**
+     * With refreshes off, a successful one is not recorded but still fires, and
+     * a refused one, a reused token and a revocation are recorded.
+     *
+     * @return void
+     */
+    #[WithConfig(AuditSettings::REFRESHES, false, defer: false)]
+    public function testWithRefreshesOffOnlyASuccessfulRefreshIsLeftOut(): void
+    {
+        $fake    = AuditLog::fake();
+        $heard   = 0;
+        $context = new AuthenticationContext('api', new ClientContext(null, null), sessionId: 'session-1');
+
+        Event::listen(Refreshed::class, static function () use (&$heard): void {
+            $heard++;
+        });
+
+        Event::dispatch(new Refreshed($context));
+        Event::dispatch(new AuthenticationFailed($context, AuthenticationFlow::REFRESH, FailureReason::RATE_LIMITED));
+        Event::dispatch(new SessionRevoked($context, RevocationReason::ROTATION_REUSE));
+        Event::dispatch(new SessionRevoked($context, RevocationReason::REVOKED));
+
+        self::assertSame(1, $heard);
+        self::assertSame(['session.refresh_failed', 'session.revoked', 'session.revoked'], array_map(static fn ($record): string => $record->event, $fake->recorded()));
+    }
+
+    /**
+     * A successful refresh is recorded by default.
+     *
+     * @return void
+     */
+    public function testASuccessfulRefreshIsRecordedByDefault(): void
+    {
+        self::assertSame(AuthenticationEventMapper::class, $this->registry()->mapperFor(Refreshed::class));
     }
 
     /**

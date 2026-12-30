@@ -80,13 +80,17 @@ return [
     | Audit
     |---------------------------------------------------------------------------
     |
-    | `mappers`: records the members' events in `laravel-audit-log`. On by
-    | default; read at boot, so a change needs a restart.
+    | `mappers`: records the members' events in `laravel-audit-log`.
+    |
+    | `refreshes`: records each successful token refresh; a refused one always is.
+    |
+    | Both are on by default and read at boot, so a change needs a restart.
     |
     */
 
     'audit' => [
-        'mappers' => env('IAM_AUDIT_MAPPERS', true),
+        'mappers'   => env('IAM_AUDIT_MAPPERS', true),
+        'refreshes' => env('IAM_AUDIT_REFRESHES', true),
     ],
 
     /*

@@ -125,14 +125,16 @@ package's: see [laravel-sso: managing connections][sso-custom-attributes] and
 
 ## Audit
 
-| Key                 | Default | Environment         | What it does                                        |
-|---------------------|---------|---------------------|-----------------------------------------------------|
-| `iam.audit.mappers` | `true`  | `IAM_AUDIT_MAPPERS` | Records the members' events in `laravel-audit-log`. |
+| Key                   | Default | Environment           | What it does                                                    |
+|-----------------------|---------|-----------------------|-----------------------------------------------------------------|
+| `iam.audit.mappers`   | `true`  | `IAM_AUDIT_MAPPERS`   | Records the members' events in `laravel-audit-log`.             |
+| `iam.audit.refreshes` | `true`  | `IAM_AUDIT_REFRESHES` | Records each successful token refresh; a refused one always is. |
 
-`iam.audit.mappers` is read leniently, as the adapter switches are, and as the package boots, so a change takes effect
-on the next boot. Turn it off only to map the members' events yourself. Whatever it says, `iam:check` requires every
-`jwt` and `api_key` guard excluded from audit-log's own capture (`audit-log.capture.laravel.except_guards`), its Gate
-capture off and `audit-log.definitions.require_registered` on; `iam:install` lists the first and the last as owed.
+Both are read leniently, as the adapter switches are, and as the package boots, so a change takes effect on the next
+boot. A published `config/iam.php` must hold a key for its environment variable to be read. Turn `mappers` off only to
+map the members' events yourself. Whatever they say, `iam:check` requires every `jwt` and `api_key` guard excluded from
+audit-log's own capture (`audit-log.capture.laravel.except_guards`), its Gate capture off and
+`audit-log.definitions.require_registered` on; `iam:install` lists the first and the last as owed.
 
 The codes, categories, correlation and the events to alert on are in [The audit trail](audit-trail.md).
 
