@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.9.0](https://github.com/sinemacula/laravel-iam/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+
+### Features
+
+* let successful token refreshes be left out of the audit trail ([#278](https://github.com/sinemacula/laravel-iam/issues/278)) ([5e01d30](https://github.com/sinemacula/laravel-iam/commit/5e01d3047d30f325cbf2835f991d4fdc556c1c31))
+* name the signed-in person on removals a deletion caused ([#280](https://github.com/sinemacula/laravel-iam/issues/280)) ([98fdd6a](https://github.com/sinemacula/laravel-iam/commit/98fdd6a2f92bf326da48b61295e07091d09839cc))
+* record password reset requests and deleted MFA data ([#277](https://github.com/sinemacula/laravel-iam/issues/277)) ([bf0d46e](https://github.com/sinemacula/laravel-iam/commit/bf0d46ebeee9ae929e030705520bec084f30733b))
+
+
+### Bug Fixes
+
+* allow laravel-authentication 0.4 ([#273](https://github.com/sinemacula/laravel-iam/issues/273)) ([e89ae5c](https://github.com/sinemacula/laravel-iam/commit/e89ae5c3cc44037c19baa16e9e2b812b00a3ac64))
+* allow laravel-authorization 0.9 ([#276](https://github.com/sinemacula/laravel-iam/issues/276)) ([d216a13](https://github.com/sinemacula/laravel-iam/commit/d216a1350365e573ab6b34a2f4ab7402f2bbc558))
+
+
+### Performance Improvements
+
+* look an audited operation's tenant up once ([#275](https://github.com/sinemacula/laravel-iam/issues/275)) ([cae3298](https://github.com/sinemacula/laravel-iam/commit/cae32983c05f4544fddbd2aa3b2574db524ab3a5))
+
 ## [0.8.0](https://github.com/sinemacula/laravel-iam/compare/v0.7.3...v0.8.0) (2026-12-28)
 
 
