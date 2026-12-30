@@ -74,7 +74,9 @@ package only describes. The storage connection is in `storage-and-transactions.m
   call, else `session:{id}`. An id audit-log would refuse becomes `null`, so the record is still written.
 - A `laravel-authorization` tenant is recorded by identifier only once its key resolves back to the same tenant
   (`TenantTranslator::idOf()`). Otherwise the record has no tenant, since the key could be another tenant's
-  identifier, and a record with no tenant is shown to no tenant-scoped viewer.
+  identifier, and a record with no tenant is shown to no tenant-scoped viewer. `Audit\OperationTenants` looks
+  each tenant up once per operation, so a sync of many permissions asks the tenant resolver once. A failed lookup is
+  not kept, and a decision's tenant is looked up every time.
 - A deletion that removed grants covers every grantee beyond its subject through `PendingRecord::covering()`.
 - A denial for `insufficient_authentication` is a plain `access_denied`; the event does not say if a step-up follows.
 - A tenant is one opaque identifier across the members, so every record names it under the one type `tenant`.

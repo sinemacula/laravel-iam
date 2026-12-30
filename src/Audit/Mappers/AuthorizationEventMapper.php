@@ -16,6 +16,7 @@ use SineMacula\Laravel\Authorization\Events\SystemOverrideUsed;
 use SineMacula\Laravel\Authorization\Support\Reference as AuthorizationReference;
 use SineMacula\Laravel\Iam\Audit\Correlation;
 use SineMacula\Laravel\Iam\Audit\Enums\AuthorizationActivity;
+use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Audit\References;
 use SineMacula\Laravel\Iam\Authorization\Translation\TenantTranslator;
 use SineMacula\Laravel\Iam\Exceptions\UnresolvedReferenceException;
@@ -97,11 +98,15 @@ final readonly class AuthorizationEventMapper implements EventMapper
      * Constructor.
      *
      * @param  \SineMacula\Laravel\Iam\Authorization\Translation\TenantTranslator  $tenants
+     * @param  \SineMacula\Laravel\Iam\Audit\OperationTenants  $operations
      */
     public function __construct(
 
-        /** Names each tenant by the identifier the access policy reads it by. */
+        /** Names a decision's tenant by the identifier the access policy reads it by. */
         private TenantTranslator $tenants,
+
+        /** Names a change's tenant the same way, once per operation. */
+        private OperationTenants $operations,
     ) {}
 
     /**
@@ -232,7 +237,7 @@ final readonly class AuthorizationEventMapper implements EventMapper
         $about = self::reference($event->subject());
 
         self::attribute($record, $event->operationId(), $event->actor(), $event->actorIdentity());
-        $this->place($record, $about, $event->tenant());
+        $this->place($record, $about, $event->tenant(), $event->operationId());
 
         $covered = array_filter(
             array_map(self::reference(...), $event->grantees()),
@@ -290,7 +295,7 @@ final readonly class AuthorizationEventMapper implements EventMapper
 
         self::attribute($record, $call->id, $call->actor, $call->identity);
 
-        return $this->place($record, self::reference($event->record), $event->tenant);
+        return $this->place($record, self::reference($event->record), $event->tenant, $call->id);
     }
 
     /**
@@ -345,36 +350,38 @@ final readonly class AuthorizationEventMapper implements EventMapper
      * @param  \SineMacula\Laravel\AuditLog\Records\PendingRecord  $record
      * @param  ?\SineMacula\Laravel\AuditLog\Records\Reference  $about
      * @param  ?\SineMacula\Laravel\Authorization\Support\Reference  $tenant
+     * @param  string  $operationId
      * @return \SineMacula\Laravel\AuditLog\Records\PendingRecord
      *
      * @throws \InvalidArgumentException
      * @throws \LogicException
      */
-    private function place(PendingRecord $record, ?Reference $about, ?AuthorizationReference $tenant): PendingRecord
+    private function place(PendingRecord $record, ?Reference $about, ?AuthorizationReference $tenant, string $operationId): PendingRecord
     {
         if ($about !== null) {
             $record->on($about);
         }
 
-        return $record->forTenant($this->tenantOf($tenant));
+        return $record->forTenant($this->tenantOf($tenant, $operationId));
     }
 
     /**
      * The tenant's identifier, once its key resolves back to the same tenant.
      *
      * @param  ?\SineMacula\Laravel\Authorization\Support\Reference  $tenant
+     * @param  ?string  $operationId
      * @return ?\SineMacula\Laravel\AuditLog\Records\Reference
      *
      * @throws \InvalidArgumentException
      */
-    private function tenantOf(?AuthorizationReference $tenant): ?Reference
+    private function tenantOf(?AuthorizationReference $tenant, ?string $operationId = null): ?Reference
     {
         if ($tenant === null) {
             return null;
         }
 
         try {
-            return References::tenant($this->tenants->idOf($tenant));
+            return References::tenant($operationId === null ? $this->tenants->idOf($tenant) : $this->operations->idOf($operationId, $tenant));
         } catch (UnresolvedReferenceException) {
             return null;
         }
