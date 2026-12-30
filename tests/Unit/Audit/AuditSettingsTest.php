@@ -22,29 +22,36 @@ use SineMacula\Laravel\Iam\Audit\AuditSettings;
 final class AuditSettingsTest extends TestCase
 {
     /**
-     * The switch reads the shipped `audit.mappers` key, which is on by default.
+     * Each switch reads its shipped key, which is on by default, and no other.
      *
      * @return void
      */
-    public function testTheKeyIsTheShippedConfigurations(): void
+    public function testTheKeysAreTheShippedConfigurations(): void
     {
         $shipped = require dirname(__DIR__, 3) . '/config/iam.php';
 
         self::assertIsArray($shipped);
-        self::assertSame('iam.audit.mappers', AuditSettings::MAPPERS);
-        self::assertArrayHasKey('audit', $shipped);
-        self::assertIsArray($shipped['audit']);
-        self::assertArrayHasKey('mappers', $shipped['audit']);
-        self::assertTrue($shipped['audit']['mappers']);
-        self::assertTrue((new AuditSettings(new Repository(['iam' => $shipped])))->mapsEvents());
 
-        $shipped['audit']['mappers'] = false;
+        $config   = new Repository(['iam' => $shipped]);
+        $settings = new AuditSettings($config);
 
-        self::assertFalse((new AuditSettings(new Repository(['iam' => $shipped])))->mapsEvents());
+        self::assertTrue($config->get('iam.audit.mappers'));
+        self::assertTrue($config->get('iam.audit.refreshes'));
+        self::assertTrue($settings->mapsEvents());
+        self::assertTrue($settings->recordsRefreshes());
+
+        $config->set('iam.audit.refreshes', false);
+
+        self::assertTrue($settings->mapsEvents());
+        self::assertFalse($settings->recordsRefreshes());
+
+        $config->set('iam.audit.mappers', false);
+
+        self::assertFalse($settings->mapsEvents());
     }
 
     /**
-     * Rows of `[value, on]` the switch may hold.
+     * Rows of `[value, on]` a switch may hold.
      *
      * @return iterable<string, array{0: mixed, 1: bool}>
      */
@@ -74,18 +81,19 @@ final class AuditSettingsTest extends TestCase
     }
 
     /**
-     * The switch is off only for a value that says off.
+     * A switch is off only for a value that says off.
      *
      * @param  mixed  $value
      * @param  bool  $on
      * @return void
      */
     #[DataProvider('provideSwitches')]
-    public function testTheSwitchIsOffOnlyWhenItSaysSo(mixed $value, bool $on): void
+    public function testASwitchIsOffOnlyWhenItSaysSo(mixed $value, bool $on): void
     {
-        $settings = new AuditSettings(new Repository(['iam' => ['audit' => ['mappers' => $value]]]));
+        $settings = new AuditSettings(new Repository(['iam' => ['audit' => ['mappers' => $value, 'refreshes' => $value]]]));
 
         self::assertSame($on, $settings->mapsEvents());
+        self::assertSame($on, $settings->recordsRefreshes());
     }
 
     /**

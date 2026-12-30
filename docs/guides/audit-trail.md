@@ -31,6 +31,10 @@ The registrations are made while the application boots, before audit-log stops t
 takes effect on the next boot: a deploy or a worker restart. Turn it off (`false`, `0`, `off`, `no`) only to map the
 members' events yourself.
 
+With short-lived access tokens, successful refreshes (`session.refreshed`) can outnumber everything else in the trail.
+Turn `iam.audit.refreshes` (`IAM_AUDIT_REFRESHES`) off, the same way, to leave them out. Refused refreshes, reused
+tokens and revocations are still recorded, and the `Refreshed` event still fires for your own listeners.
+
 ## Codes
 
 Where a member's event means what one of audit-log's own codes means, that code is reused unchanged, so one query

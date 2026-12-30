@@ -19,6 +19,8 @@ package only describes. The storage connection is in `storage-and-transactions.m
 - While `iam.audit.mappers` is on, each member's marker interface (`AuthenticationEvent`, `MfaEvent`, `SsoEvent`,
   `AuthorizationEvent`) maps to one mapper, and every case of the five code enums is defined. The switch is off only
   for an explicit `false`, `0`, `off` or `no`, since a trail skipped by a typo is lost for good.
+- `iam.audit.refreshes`, read the same way and on by default, leaves the `Refreshed` event out of the mapping when off.
+  It is a switch and not a list of codes, so no refusal or revocation can be left out.
 
 ## Codes
 

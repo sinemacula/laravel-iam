@@ -9,6 +9,7 @@ use Illuminate\Foundation\Application as FoundationApplication;
 use SineMacula\Laravel\AuditLog\AuditLogServiceProvider;
 use SineMacula\Laravel\AuditLog\Recorder;
 use SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent;
+use SineMacula\Laravel\Authentication\Events\Refreshed;
 use SineMacula\Laravel\Authorization\Contracts\AuthorizationEvent;
 use SineMacula\Laravel\Iam\Audit\Enums\AuthenticationActivity;
 use SineMacula\Laravel\Iam\Audit\Enums\AuthorizationActivity;
@@ -149,8 +150,10 @@ final readonly class AuditRegistrations
      */
     private static function registerWith(Application $app): void
     {
-        if ($app->make(AuditSettings::class)->mapsEvents()) {
-            self::registerMappers($app->make(Recorder::class));
+        $settings = $app->make(AuditSettings::class);
+
+        if ($settings->mapsEvents()) {
+            self::registerMappers($app->make(Recorder::class), $settings->recordsRefreshes() ? [] : [Refreshed::class]);
         }
 
         $app->instance(self::REGISTERED, true);
@@ -170,22 +173,24 @@ final readonly class AuditRegistrations
     }
 
     /**
-     * Define every code and map each member's marker interface to its mapper.
+     * Define every code and map each member's marker interface to its mapper,
+     * less the authentication events left out.
      *
      * @param  \SineMacula\Laravel\AuditLog\Recorder  $recorder
+     * @param  list<class-string<\SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent>>  $except
      * @return void
      *
      * @throws \InvalidArgumentException
      * @throws \LogicException
      */
-    private static function registerMappers(Recorder $recorder): void
+    private static function registerMappers(Recorder $recorder, array $except): void
     {
         foreach (self::CODES as $codes) {
             $recorder->define($codes);
         }
 
         foreach (self::MAPPERS as $marker => $mapper) {
-            $recorder->map($marker, $mapper);
+            $recorder->map($marker, $mapper, $marker === AuthenticationEvent::class ? $except : []);
         }
     }
 }
