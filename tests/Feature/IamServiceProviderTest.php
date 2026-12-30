@@ -31,6 +31,7 @@ use SineMacula\Laravel\Authentication\Testing\FakeOneTimeCodeSender;
 use SineMacula\Laravel\Authorization\Diagnostics\Declarations;
 use SineMacula\Laravel\Iam\Audit\AuditSeams;
 use SineMacula\Laravel\Iam\Audit\AuthenticationActorReader;
+use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Authorization\AuthenticationContextAdapter;
 use SineMacula\Laravel\Iam\Authorization\AuthorizationSeams;
 use SineMacula\Laravel\Iam\Authorization\DecisionCacheInvalidation;
@@ -152,6 +153,25 @@ final class IamServiceProviderTest extends TestCase
         $app->forgetScopedInstances();
 
         self::assertNotSame($callers, $app->make(FactorCodeCallers::class));
+    }
+
+    /**
+     * The audited operations' tenants are scoped.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     */
+    public function testTheOperationTenantsAreScoped(): void
+    {
+        $app     = $this->application();
+        $tenants = $app->make(OperationTenants::class);
+
+        self::assertSame($tenants, $app->make(OperationTenants::class));
+
+        $app->forgetScopedInstances();
+
+        self::assertNotSame($tenants, $app->make(OperationTenants::class));
     }
 
     /**

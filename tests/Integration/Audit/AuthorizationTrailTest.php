@@ -16,7 +16,9 @@ use SineMacula\Laravel\Authorization\AuthorizationServiceProvider;
 use SineMacula\Laravel\Authorization\Contracts\GrantHook;
 use SineMacula\Laravel\Authorization\Facades\Authorization;
 use SineMacula\Laravel\Authorization\Models\Permission;
+use SineMacula\Laravel\Authorization\Services\RoleService;
 use SineMacula\Laravel\Authorization\Support\Reference;
+use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Audit\References;
 use SineMacula\Laravel\Iam\Authorization\AuditAccessPolicyAdapter;
 use SineMacula\Laravel\Iam\Authorization\PermissionCatalogue;
@@ -30,6 +32,7 @@ use Tests\Fixtures\Authorization\Enums\InvoicePermission;
 use Tests\Fixtures\Authorization\Organisation;
 use Tests\Fixtures\Authorization\OrganisationTenancy;
 use Tests\Fixtures\Authorization\RecordingGrantHook;
+use Tests\Fixtures\Authorization\RecordingTenancy;
 use Tests\Fixtures\Authorization\Staff;
 use Tests\TestCase;
 
@@ -43,6 +46,7 @@ use Tests\TestCase;
  * @internal
  */
 #[CoversClass(AuditAccessPolicyAdapter::class)]
+#[CoversClass(OperationTenants::class)]
 final class AuthorizationTrailTest extends TestCase
 {
     use MigratesAuditLog, RunsAtIsolationLevels;
@@ -169,6 +173,43 @@ final class AuthorizationTrailTest extends TestCase
         });
 
         self::assertSame(2, self::denials());
+    }
+
+    /**
+     * Each sync of many permissions onto a tenant's role asks for the tenant
+     * once.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testASyncOfManyPermissionsResolvesItsTenantOnce(): void
+    {
+        $tenancy = new RecordingTenancy;
+
+        $this->app?->instance(TenantResolver::class, $tenancy);
+
+        $roles = $this->app?->make(RoleService::class);
+
+        self::assertInstanceOf(RoleService::class, $roles);
+
+        $role        = $roles->create('billing', tenant: new Organisation('org-1'));
+        $permissions = array_column(InvoicePermission::cases(), 'value');
+
+        self::assertGreaterThan(1, count($permissions));
+
+        $tenancy->asked = [];
+
+        $roles->syncPermissions($role, $permissions);
+
+        $records = DB::table('audit_log_entries')->where('event', 'authorization.permission_granted')->pluck('tenant_id')->all();
+
+        self::assertSame(['org-1'], $tenancy->asked);
+        self::assertSame(array_fill(0, count($permissions), 'org-1'), $records);
+
+        $roles->syncPermissions($role, []);
+
+        self::assertSame(['org-1', 'org-1'], $tenancy->asked);
     }
 
     /**

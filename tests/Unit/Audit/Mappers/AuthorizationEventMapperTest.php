@@ -74,6 +74,7 @@ use SineMacula\Laravel\Authorization\Support\Operation;
 use SineMacula\Laravel\Authorization\Support\Reference;
 use SineMacula\Laravel\Iam\Audit\Enums\AuthorizationActivity;
 use SineMacula\Laravel\Iam\Audit\Mappers\AuthorizationEventMapper;
+use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Audit\References;
 use SineMacula\Laravel\Iam\Authorization\Translation\TenantTranslator;
 use SineMacula\Laravel\Iam\Tenancy\TenantReferences;
@@ -941,7 +942,9 @@ final class AuthorizationEventMapperTest extends TestCase
 
         $container->instance(TenantResolver::class, $tenancy ?? new OrganisationTenancy);
 
-        return new AuthorizationEventMapper(new TenantTranslator(new TenantReferences($container)));
+        $tenants = new TenantTranslator(new TenantReferences($container));
+
+        return new AuthorizationEventMapper($tenants, new OperationTenants($tenants));
     }
 
     /**

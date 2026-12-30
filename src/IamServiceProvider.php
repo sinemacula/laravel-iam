@@ -14,6 +14,7 @@ use SineMacula\Laravel\Authentication\Events\Reauthenticated;
 use SineMacula\Laravel\Authorization\Diagnostics\Declarations;
 use SineMacula\Laravel\Iam\Audit\AuditRegistrations;
 use SineMacula\Laravel\Iam\Audit\AuditSeams;
+use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Authorization\AuthenticationContextKeys;
 use SineMacula\Laravel\Iam\Authorization\AuthorizationSeams;
 use SineMacula\Laravel\Iam\Authorization\DecisionCacheInvalidation;
@@ -107,6 +108,7 @@ final class IamServiceProvider extends ServiceProvider
         $this->registerManager();
         $this->registerFactorCodeCallers();
         $this->registerRedemptionRecords();
+        $this->app->scoped(OperationTenants::class);
 
         $this->written = $this->alignStorage($this->app->make(ConnectionAlignment::class), $this->app->make(ConfigRepository::class), $this->app);
 
