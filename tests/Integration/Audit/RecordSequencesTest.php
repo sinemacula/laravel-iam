@@ -4,14 +4,20 @@ declare(strict_types = 1);
 
 namespace Tests\Integration\Audit;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Event;
 use Orchestra\Testbench\Attributes\WithConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\AuditLog\Facades\AuditLog;
 use SineMacula\Laravel\AuditLog\Records\AuditRecord;
 use SineMacula\Laravel\AuditLog\Testing\FakeAuditStore;
+use SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose;
+use SineMacula\Laravel\Authentication\Events\EventContext;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
+use SineMacula\Laravel\Authentication\Http\ClientContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInResult;
 use SineMacula\Laravel\Iam\Audit\AuditRegistrations;
@@ -127,6 +133,80 @@ final class RecordSequencesTest extends TestCase
             ['mfa.verification_failed', ...$failed, $kept],
             ['session.stepped_up', ...$own, ['method' => 'totp', 'kind' => 'additional_factor']],
             ['mfa.verification_passed', ...$own, $kept],
+        ], self::sequence($fake));
+    }
+
+    /**
+     * A forgotten identity's record keeps how much of each kind went.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAForgottenIdentityKeepsItsCounts(): void
+    {
+        $person = $this->createPerson();
+
+        $this->confirmedFactor($person);
+
+        $fake = AuditLog::fake();
+
+        Mfa::forgetIdentity($person);
+
+        $records = $fake->recorded();
+
+        self::assertSame(['mfa.identity_forgotten'], array_column($records, 'event'));
+        self::assertSame(self::keyOf($person), $records[0]->subjectId);
+        self::assertSame(['factors_deleted', 'codes_deleted', 'factor_types'], array_keys($records[0]->properties ?? []));
+        self::assertSame(1, $records[0]->properties['factors_deleted'] ?? null);
+        self::assertIsInt($records[0]->properties['codes_deleted'] ?? null);
+        self::assertSame(['totp'], $records[0]->properties['factor_types'] ?? null);
+    }
+
+    /**
+     * A password reset request is about the person, by no one, and keeps its
+     * details.
+     *
+     * @return void
+     */
+    public function testAPasswordResetRequestKeepsItsDetails(): void
+    {
+        $person = $this->createPerson();
+        $fake   = AuditLog::fake();
+        $asked  = CarbonImmutable::parse('2026-11-07 12:00:00');
+
+        Event::dispatch(new PasswordResetRequested(
+            new EventContext(self::GUARD, new ClientContext(self::CLIENT_IP, self::CLIENT_AGENT), $person),
+            'email',
+            CodePurpose::PASSWORD_RESET_LINK,
+            'request-1',
+            $asked,
+            $asked->addHour(),
+        ));
+
+        $kept = [
+            'type'         => 'email',
+            'purpose'      => 'password_reset_link',
+            'request_id'   => 'request-1',
+            'requested_at' => '2026-11-07T12:00:00.000000Z',
+            'expires_at'   => '2026-11-07T13:00:00.000000Z',
+        ];
+
+        self::assertSame([
+            [
+                'authentication.password_reset_requested',
+                'success',
+                null,
+                null,
+                [self::PERSON, self::keyOf($person)],
+                null,
+                null,
+                self::GUARD,
+                null,
+                null,
+                [self::CLIENT_IP, self::CLIENT_AGENT],
+                $kept,
+            ],
         ], self::sequence($fake));
     }
 

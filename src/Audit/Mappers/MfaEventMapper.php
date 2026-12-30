@@ -25,6 +25,7 @@ use SineMacula\Laravel\Mfa\Events\FactorEnabled;
 use SineMacula\Laravel\Mfa\Events\FactorRemoved;
 use SineMacula\Laravel\Mfa\Events\FactorRenamed;
 use SineMacula\Laravel\Mfa\Events\FactorsReset;
+use SineMacula\Laravel\Mfa\Events\IdentityForgotten;
 use SineMacula\Laravel\Mfa\Events\LockoutApplied;
 use SineMacula\Laravel\Mfa\Events\LockoutLifted;
 use SineMacula\Laravel\Mfa\Events\PasskeyAssociated;
@@ -61,6 +62,7 @@ final readonly class MfaEventMapper implements EventMapper
         FactorRemoved::class                => MfaActivity::FACTOR_REMOVED,
         FactorRenamed::class                => MfaActivity::FACTOR_RENAMED,
         FactorsReset::class                 => MfaActivity::FACTORS_RESET,
+        IdentityForgotten::class            => MfaActivity::IDENTITY_FORGOTTEN,
         LockoutApplied::class               => MfaActivity::LOCKED_OUT,
         LockoutLifted::class                => MfaActivity::LOCKOUT_LIFTED,
         PreferredFactorChanged::class       => MfaActivity::PREFERRED_FACTOR_CHANGED,
@@ -125,7 +127,7 @@ final readonly class MfaEventMapper implements EventMapper
 
     /**
      * Who the record says acted when the event names no operator; an
-     * abandonment no operator caused is the caller's.
+     * abandonment or a deletion no operator is named for is the caller's.
      *
      * @param  \SineMacula\Laravel\Mfa\Contracts\MfaEvent  $event
      * @return \SineMacula\Laravel\Iam\Audit\Mappers\Enums\Attribution
@@ -136,9 +138,10 @@ final readonly class MfaEventMapper implements EventMapper
             $event instanceof EnrollmentExpired,
             $event instanceof FactorDisabled,
             $event instanceof LockoutApplied,
-            $event instanceof VerificationFailed  => Attribution::NOBODY,
-            $event instanceof EnrollmentAbandoned => Attribution::CALLER,
-            default                               => Attribution::SUBJECT,
+            $event instanceof VerificationFailed => Attribution::NOBODY,
+            $event instanceof EnrollmentAbandoned,
+            $event instanceof IdentityForgotten => Attribution::CALLER,
+            default                             => Attribution::SUBJECT,
         };
     }
 
@@ -157,6 +160,7 @@ final readonly class MfaEventMapper implements EventMapper
             $event instanceof FactorsReset,
             $event instanceof FactorEnabled,
             $event instanceof FactorRemoved,
+            $event instanceof IdentityForgotten,
             $event instanceof LockoutLifted,
             $event instanceof RecoveryCodesGenerated,
             $event instanceof RecoveryCodesRemoved => $event->actor,
@@ -235,7 +239,6 @@ final readonly class MfaEventMapper implements EventMapper
     {
         return match (true) {
             $event instanceof EnrollmentAbandoned    => ['cause' => $event->cause->value],
-            $event instanceof FactorsReset           => ['reenrollment_required' => $event->reenrollmentRequired, 'unreadable_factors' => $event->unreadableFactors],
             $event instanceof LockoutApplied         => ['locked_until' => $event->lockedUntil],
             $event instanceof PreferredFactorChanged => ['previous_factor_id' => $event->previous?->id],
             $event instanceof RecoveryCodeUsed,
@@ -243,7 +246,22 @@ final readonly class MfaEventMapper implements EventMapper
             $event instanceof RecoveryCodesGenerated => ['count' => $event->count, 'generation' => $event->generation],
             $event instanceof VerificationFailed,
             $event instanceof VerificationPassed => ['type' => $event->type],
-            default                              => [],
+            default                              => self::deletions($event),
+        };
+    }
+
+    /**
+     * What a reset or a deleted identity adds.
+     *
+     * @param  \SineMacula\Laravel\Mfa\Contracts\MfaEvent  $event
+     * @return array<string, mixed>
+     */
+    private static function deletions(MfaEvent $event): array
+    {
+        return match (true) {
+            $event instanceof FactorsReset      => ['reenrollment_required' => $event->reenrollmentRequired, 'unreadable_factors' => $event->unreadableFactors],
+            $event instanceof IdentityForgotten => ['factors_deleted' => $event->factors, 'codes_deleted' => $event->recoveryCodes, 'factor_types' => $event->factorTypes],
+            default                             => [],
         };
     }
 }

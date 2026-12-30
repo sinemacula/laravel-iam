@@ -33,6 +33,7 @@ use SineMacula\Laravel\Mfa\Events\FactorEnabled;
 use SineMacula\Laravel\Mfa\Events\FactorRemoved;
 use SineMacula\Laravel\Mfa\Events\FactorRenamed;
 use SineMacula\Laravel\Mfa\Events\FactorsReset;
+use SineMacula\Laravel\Mfa\Events\IdentityForgotten;
 use SineMacula\Laravel\Mfa\Events\LockoutApplied;
 use SineMacula\Laravel\Mfa\Events\LockoutLifted;
 use SineMacula\Laravel\Mfa\Events\PasskeyAssociated;
@@ -135,6 +136,12 @@ final class MfaEventMapperTest extends TestCase
             new FactorsReset($context, $actor, 'Lost their phone', false, 2),
             MfaActivity::FACTORS_RESET,
             ['application' => 'api', 'reenrollment_required' => false, 'unreadable_factors' => 2],
+        ];
+
+        yield 'an identity forgotten' => [
+            new IdentityForgotten($context, 2, 10, ['email', 'totp']),
+            MfaActivity::IDENTITY_FORGOTTEN,
+            ['factors_deleted' => 2, 'codes_deleted' => 10, 'factor_types' => ['email', 'totp']],
         ];
 
         yield 'a lockout applied' => [
@@ -327,6 +334,8 @@ final class MfaEventMapperTest extends TestCase
 
         yield 'a removal' => [new FactorRemoved(self::context(), self::factor(), $actor)];
 
+        yield 'an identity forgotten' => [new IdentityForgotten(self::context(), 1, 0, ['totp'], $actor)];
+
         yield 'a factor enabled' => [new FactorEnabled(self::context(), self::factor(), $actor)];
 
         yield 'a lockout lifted' => [new LockoutLifted(self::context(), null, $actor)];
@@ -444,11 +453,12 @@ final class MfaEventMapperTest extends TestCase
     }
 
     /**
-     * Rows of `[event]` of an enrolment abandoned, one per cause.
+     * Rows of `[event]` left to the caller: an enrolment abandoned, one per
+     * cause, and an identity forgotten.
      *
-     * @return iterable<string, array{0: \SineMacula\Laravel\Mfa\Events\EnrollmentAbandoned}>
+     * @return iterable<string, array{0: \SineMacula\Laravel\Mfa\Contracts\MfaEvent}>
      */
-    public static function provideAbandonments(): iterable
+    public static function provideCallersActions(): iterable
     {
         $reset = [...self::context(), 'application' => null, 'session_id' => null];
 
@@ -459,16 +469,18 @@ final class MfaEventMapperTest extends TestCase
         yield 'by its replacement' => [new EnrollmentAbandoned(self::context(), self::factor(), AbandonmentCause::RESTARTED)];
 
         yield 'by its cancellation' => [new EnrollmentAbandoned(self::context(), self::factor(), AbandonmentCause::CANCELED)];
+
+        yield 'an identity forgotten' => [new IdentityForgotten(self::context(), 1, 0, ['totp'])];
     }
 
     /**
-     * An enrolment abandoned is the caller's, on the identity.
+     * What MFA names no operator for is left to the caller, on the identity.
      *
-     * @param  \SineMacula\Laravel\Mfa\Events\EnrollmentAbandoned  $event
+     * @param  \SineMacula\Laravel\Mfa\Contracts\MfaEvent  $event
      * @return void
      */
-    #[DataProvider('provideAbandonments')]
-    public function testAnEnrolmentAbandonedIsTheCallers(EnrollmentAbandoned $event): void
+    #[DataProvider('provideCallersActions')]
+    public function testWhatNamesNoOperatorIsTheCallers(MfaEvent $event): void
     {
         $record   = new PendingRecord;
         $snapshot = (new MfaEventMapper)->map($event, $record)?->snapshot();

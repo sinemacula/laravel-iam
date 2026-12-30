@@ -49,21 +49,23 @@ Everything else has a code of its own, under its member's prefix, defined by the
 (`SineMacula\Laravel\Iam\Audit\Enums\AuthenticationActivity`, `SessionActivity`, `MfaActivity`, `SsoActivity` and
 `AuthorizationActivity`):
 
-- **`authentication.*`** (25 codes): refusals by flow (`authentication.request_rejected`,
+- **`authentication.*`** (26 codes): refusals by flow (`authentication.request_rejected`,
   `authentication.api_key_rejected`, and `authentication.{flow}_failed` for client credentials, code requests,
   identifier verification, password resets, identifier changes, factor codes and password changes), a sign-in refused
-  for a concealed reason (`authentication.sign_in_failed_concealed`), SSO's redemption halves
+  for a concealed reason (`authentication.sign_in_failed_concealed`), a password reset requested
+  (`authentication.password_reset_requested`), SSO's redemption halves
   (`authentication.external_result_redeemed`, `authentication.external_result_unlinked`), identifier verifications and
   changes, passwords set and changed, passkeys, API keys and client credentials.
 - **`session.*`** (16 codes): a session created, pending, activated or returned to pending, revoked, every session
   ended together (`session.signed_out_everywhere`), refreshed, switched, stepped up and reauthenticated, and each of
   those refused (`session.{flow}_failed`, `session.factor_recheck_failed`).
-- **`mfa.*`** (21 codes): codes sent, enrolments, passkeys associated, factors confirmed, disabled, enabled again,
+- **`mfa.*`** (22 codes): codes sent, enrolments, passkeys associated, factors confirmed, disabled, enabled again,
   removed, renamed and reset, the preferred factor changed, lockouts, recovery codes, and every verification passed or
   failed. A factor enabled again (`mfa.factor_enabled`) is recorded as the act of whoever `Mfa::enableFactor()` names,
   on the person, keeping the factor's id and type as a lockout lifted (`mfa.lockout_lifted`) does. An enrolment
   abandoned (`mfa.enrollment_abandoned`) keeps its `cause` (`restarted`, `canceled`, `attempts_exhausted` or `reset`),
-  and one an operator's reset abandoned is recorded as that operator's act.
+  and one an operator's reset abandoned is recorded as that operator's act. A deleted person's factors and recovery
+  codes going with them (`mfa.identity_forgotten`) keeps how many of each went and the factors' types.
 - **`sso.*`** (34 codes): a flow's stages and its failure (`sso.flow_failed`, keeping its flow), links (each keeping
   the link's id, and a creation its origin), connections, domains, enforcement and exemptions, keys, and metadata and
   key set refreshes.
@@ -132,8 +134,10 @@ the session.
 ## Who did it
 
 - A record of what a person did for themselves (a sign-in, a verification) names them as the actor.
-- A refusal, whose author was never proven, and what a member did by itself (a lockout applied, a key nearing expiry)
-  name explicitly no one.
+- A refusal or a password reset request, whose author was never proven, and what a member did by itself (a lockout
+  applied, a key nearing expiry) name explicitly no one. A reset request is recorded by the queued job just before it
+  sends the link or code, so a retry records it again under the same `request_id` property; `requested_at` is when it
+  was asked for.
 - What the event does not say who did (a revocation, a passkey removed) is left to the caller: the package binds
   audit-log's `HeldActorReader`, so audit-log fills the actor, guard, principal, tenant and session from what a `jwt` or
   `api_key` guard already holds, never authenticating anything to find out. A record a mapper already gave that actor

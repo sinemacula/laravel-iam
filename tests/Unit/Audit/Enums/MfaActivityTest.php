@@ -63,6 +63,7 @@ final class MfaActivityTest extends CodesTestCase
             'mfa.factor_removed'                 => ['security', self::retained(...$factor)],
             'mfa.factor_renamed'                 => ['security', self::retained(...$factor)],
             'mfa.factors_reset'                  => ['security', self::retained('application', 'reenrollment_required', 'unreadable_factors')],
+            'mfa.identity_forgotten'             => ['security', self::retained('factors_deleted', 'codes_deleted', 'factor_types')],
             'mfa.locked_out'                     => ['security', self::retained(...$factor, ...['purpose', 'locked_until'])],
             'mfa.lockout_lifted'                 => ['security', self::retained(...$factor)],
             'mfa.preferred_factor_changed'       => ['security', self::retained(...$factor, ...['previous_factor_id'])],

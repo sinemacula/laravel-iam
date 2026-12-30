@@ -59,6 +59,7 @@ final class AuthenticationActivityTest extends CodesTestCase
             'authentication.code_request_failed'            => ['security', $refusal],
             'authentication.identifier_verification_failed' => ['security', $refusal],
             'authentication.password_reset_failed'          => ['security', $refusal],
+            'authentication.password_reset_requested'       => ['security', self::retained('type', 'purpose', 'request_id', 'requested_at', 'expires_at')],
             'authentication.identifier_change_failed'       => ['security', $refusal],
             'authentication.factor_code_failed'             => ['security', $refusal],
             'authentication.password_change_failed'         => ['security', $refusal],

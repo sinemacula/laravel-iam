@@ -36,6 +36,9 @@ enum MfaActivity: string implements ListsProperties
     case FACTOR_RENAMED = 'mfa.factor_renamed';
     case FACTORS_RESET  = 'mfa.factors_reset';
 
+    // A deleted identity's factors and recovery codes went with it
+    case IDENTITY_FORGOTTEN = 'mfa.identity_forgotten';
+
     // Verification was locked out after too many failures
     case LOCKED_OUT               = 'mfa.locked_out';
     case LOCKOUT_LIFTED           = 'mfa.lockout_lifted';
@@ -96,7 +99,8 @@ enum MfaActivity: string implements ListsProperties
     private function retained(): array
     {
         return match ($this) {
-            self::FACTORS_RESET => ['application', 'reenrollment_required', 'unreadable_factors'],
+            self::FACTORS_RESET      => ['application', 'reenrollment_required', 'unreadable_factors'],
+            self::IDENTITY_FORGOTTEN => ['factors_deleted', 'codes_deleted', 'factor_types'],
             self::RECOVERY_CODE_USED,
             self::RECOVERY_CODES_LOW       => ['application', 'purpose', 'remaining'],
             self::RECOVERY_CODES_GENERATED => ['application', 'count', 'generation'],

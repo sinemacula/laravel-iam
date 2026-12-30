@@ -14,6 +14,7 @@ use SineMacula\Laravel\AuditLog\Records\Enums\Outcome;
 use SineMacula\Laravel\AuditLog\Records\Enums\Timing;
 use SineMacula\Laravel\AuditLog\Records\PendingRecord;
 use SineMacula\Laravel\AuditLog\Records\PendingSnapshot;
+use SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose;
 use SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent;
 use SineMacula\Laravel\Authentication\Events\ApiKeyIssued;
 use SineMacula\Laravel\Authentication\Events\ApiKeyRevoked;
@@ -32,6 +33,7 @@ use SineMacula\Laravel\Authentication\Events\IdentifierVerified;
 use SineMacula\Laravel\Authentication\Events\PasskeyAdded;
 use SineMacula\Laravel\Authentication\Events\PasskeyRemoved;
 use SineMacula\Laravel\Authentication\Events\PasskeyUsed;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Events\PasswordSet;
 use SineMacula\Laravel\Authentication\Events\PrincipalAssigned;
 use SineMacula\Laravel\Authentication\Events\PrincipalSwitched;
@@ -150,6 +152,11 @@ final class AuthenticationEventMapperTest extends TestCase
         yield 'a password set at registration' => [new PasswordSet($context, PasswordFlow::REGISTRATION), AuthenticationActivity::PASSWORD_SET];
 
         yield 'a password changed' => [new PasswordSet($context, PasswordFlow::CHANGE), AuthenticationActivity::PASSWORD_CHANGED];
+
+        yield 'a password reset requested' => [
+            new PasswordResetRequested($context, 'email', CodePurpose::PASSWORD_RESET_LINK, 'request-1', $later, $later),
+            AuthenticationActivity::PASSWORD_RESET_REQUESTED,
+        ];
 
         yield 'a password reset' => [new PasswordSet($context, PasswordFlow::RESET), CapturedActivity::PASSWORD_RESET];
 
@@ -609,7 +616,8 @@ final class AuthenticationEventMapperTest extends TestCase
     }
 
     /**
-     * Rows of `[event]` by no one: a detected replay and an unlinked result.
+     * Rows of `[event]` by no one: a detected replay, an unlinked result and a
+     * reset anyone could have requested.
      *
      * @return iterable<string, array{0: \SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent}>
      */
@@ -618,6 +626,10 @@ final class AuthenticationEventMapperTest extends TestCase
         yield 'a replay' => [new SessionRevoked(self::context(), RevocationReason::ROTATION_REUSE)];
 
         yield 'an unlinked result' => [new ExternalResultUnlinked(self::context(), 'https://idp.example.test')];
+
+        yield 'a password reset requested' => [
+            new PasswordResetRequested(self::context(), 'email', CodePurpose::PASSWORD_RESET_LINK, 'request-1', CarbonImmutable::now(), CarbonImmutable::now()),
+        ];
     }
 
     /**
@@ -750,6 +762,17 @@ final class AuthenticationEventMapperTest extends TestCase
         ];
 
         yield 'a phone number verified' => [new IdentifierVerified($context, 'phone'), ['type' => 'phone']];
+
+        yield 'a password reset requested' => [
+            new PasswordResetRequested($context, 'email', CodePurpose::PASSWORD_RESET_LINK, 'request-1', $later->subMinute(), $later),
+            [
+                'type'         => 'email',
+                'purpose'      => 'password_reset_link',
+                'request_id'   => 'request-1',
+                'requested_at' => '2026-11-07T11:59:00.000000Z',
+                'expires_at'   => $iso,
+            ],
+        ];
 
         yield 'a password changed' => [new PasswordSet($context, PasswordFlow::CHANGE), ['method' => 'password']];
 

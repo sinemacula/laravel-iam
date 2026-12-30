@@ -24,6 +24,7 @@ use SineMacula\Laravel\Authentication\Events\IdentifierVerified;
 use SineMacula\Laravel\Authentication\Events\PasskeyAdded;
 use SineMacula\Laravel\Authentication\Events\PasskeyRemoved;
 use SineMacula\Laravel\Authentication\Events\PasskeyUsed;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Events\PasswordSet;
 use SineMacula\Laravel\Authentication\Events\PrincipalSwitched;
 use SineMacula\Laravel\Authentication\Events\Reauthenticated;
@@ -76,6 +77,7 @@ final readonly class AuthenticationEventMapper implements EventMapper
         ExternalResultUnlinked::class    => AuthenticationActivity::EXTERNAL_RESULT_UNLINKED,
         IdentifierChangeRequested::class => AuthenticationActivity::IDENTIFIER_CHANGE_REQUESTED,
         IdentifierChanged::class         => AuthenticationActivity::IDENTIFIER_CHANGED,
+        PasswordResetRequested::class    => AuthenticationActivity::PASSWORD_RESET_REQUESTED,
         PasskeyAdded::class              => AuthenticationActivity::PASSKEY_ADDED,
         PasskeyRemoved::class            => AuthenticationActivity::PASSKEY_REMOVED,
         PasskeyUsed::class               => AuthenticationActivity::PASSKEY_USED,
@@ -248,6 +250,7 @@ final readonly class AuthenticationEventMapper implements EventMapper
     {
         return match (true) {
             $event instanceof AuthenticationFailed,
+            $event instanceof PasswordResetRequested,
             $event instanceof ExternalResultUnlinked   => Attribution::NOBODY,
             $event instanceof SessionRevoked           => self::revocationAttribution($event->reason),
             $event instanceof SessionReturnedToPending => self::returnAttribution($event->flow),
@@ -391,7 +394,14 @@ final readonly class AuthenticationEventMapper implements EventMapper
             $event instanceof IdentifierChangeRequested => ['type' => $event->type, 'identifier' => $event->identifier, 'expires_at' => $event->expiresAt],
             $event instanceof IdentifierChanged         => ['type' => $event->type, 'previous' => $event->previous, 'identifier' => $event->identifier],
             $event instanceof IdentifierVerified        => ['type' => $event->type],
-            default                                     => [],
+            $event instanceof PasswordResetRequested    => [
+                'type'         => $event->type,
+                'purpose'      => $event->purpose,
+                'request_id'   => $event->requestId,
+                'requested_at' => $event->requestedAt,
+                'expires_at'   => $event->expiresAt,
+            ],
+            default => [],
         };
     }
 
