@@ -727,6 +727,20 @@ final class AuthorizationEventMapperTest extends TestCase
     }
 
     /**
+     * A change whose operation has no usable id is recorded uncorrelated.
+     *
+     * @return void
+     */
+    public function testAChangeWithNoOperationIdIsRecordedUncorrelated(): void
+    {
+        $operation = new Operation('', new Reference('operator', '2'), CarbonImmutable::now());
+        $snapshot  = self::snapshotOf(new RoleCreated($operation, new Reference('role', '3'), 'Billing', null, null, false));
+
+        self::assertNull($snapshot->correlationId);
+        self::assertSame('2', $snapshot->actor?->id);
+    }
+
+    /**
      * A guardrail is about its tenant, a policy on a whole resource type none.
      *
      * @return void
