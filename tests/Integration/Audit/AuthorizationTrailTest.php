@@ -4,20 +4,27 @@ declare(strict_types = 1);
 
 namespace Tests\Integration\Audit;
 
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\AuditLog\AuditLogServiceProvider;
+use SineMacula\Laravel\AuditLog\Contracts\HeldActorReader;
 use SineMacula\Laravel\AuditLog\Facades\AuditLog;
 use SineMacula\Laravel\AuditLog\Querying\TrailEntry;
+use SineMacula\Laravel\AuditLog\Records\HeldActor;
 use SineMacula\Laravel\Authentication\AuthenticationServiceProvider;
 use SineMacula\Laravel\Authentication\Contracts\TenantResolver;
 use SineMacula\Laravel\Authorization\AuthorizationServiceProvider;
 use SineMacula\Laravel\Authorization\Contracts\GrantHook;
 use SineMacula\Laravel\Authorization\Facades\Authorization;
 use SineMacula\Laravel\Authorization\Models\Permission;
+use SineMacula\Laravel\Authorization\Services\GrantPruner;
+use SineMacula\Laravel\Authorization\Services\GrantService;
 use SineMacula\Laravel\Authorization\Services\RoleService;
 use SineMacula\Laravel\Authorization\Support\Reference;
+use SineMacula\Laravel\Iam\Audit\Mappers\AuthorizationEventMapper;
 use SineMacula\Laravel\Iam\Audit\OperationTenants;
 use SineMacula\Laravel\Iam\Audit\References;
 use SineMacula\Laravel\Iam\Authorization\AuditAccessPolicyAdapter;
@@ -34,6 +41,7 @@ use Tests\Fixtures\Authorization\OrganisationTenancy;
 use Tests\Fixtures\Authorization\RecordingGrantHook;
 use Tests\Fixtures\Authorization\RecordingTenancy;
 use Tests\Fixtures\Authorization\Staff;
+use Tests\Fixtures\Models\Person;
 use Tests\TestCase;
 
 /**
@@ -46,6 +54,7 @@ use Tests\TestCase;
  * @internal
  */
 #[CoversClass(AuditAccessPolicyAdapter::class)]
+#[CoversClass(AuthorizationEventMapper::class)]
 #[CoversClass(OperationTenants::class)]
 final class AuthorizationTrailTest extends TestCase
 {
@@ -213,6 +222,88 @@ final class AuthorizationTrailTest extends TestCase
     }
 
     /**
+     * Rows of `[remove, signed in, named]`: the person signed in is named only
+     * for a deletion.
+     *
+     * @return iterable<string, array{0: \Closure(\Tests\Fixtures\Authorization\Staff): mixed, 1: bool, 2: bool}>
+     */
+    public static function provideRemovals(): iterable
+    {
+        $delete = static fn (Staff $staff): mixed => $staff->delete();
+        $revoke = static fn (Staff $staff): mixed => app(GrantService::class)->revokeAll($staff);
+        $prune  = static function (Staff $staff): void {
+
+            DB::table($staff->getTable())->where('id', $staff->id)->delete();
+
+            app(GrantPruner::class)->prune(100);
+        };
+
+        yield 'a deletion while signed in' => [$delete, true, true];
+
+        yield 'a deletion with no one signed in' => [$delete, false, false];
+
+        yield 'a trusted revocation while signed in' => [$revoke, true, false];
+
+        yield 'a pruned grantee while signed in' => [$prune, true, false];
+    }
+
+    /**
+     * A grant removed by a deletion names the person signed in, and one removed
+     * by other system work names no one.
+     *
+     * @param  \Closure(\Tests\Fixtures\Authorization\Staff): mixed  $remove
+     * @param  bool  $isSignedIn
+     * @param  bool  $isNamed
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    #[DataProvider('provideRemovals')]
+    public function testOnlyADeletionsRemovalsNameThePersonSignedIn(\Closure $remove, bool $isSignedIn, bool $isNamed): void
+    {
+        $staff  = Staff::query()->create(['name' => 'Grace Hopper', 'email' => 'grace@example.test']);
+        $caller = Person::query()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.test', 'password' => 'secret']);
+
+        $staff->givePermission(InvoicePermission::REFUND->value);
+
+        if ($isSignedIn) {
+            Auth::guard(self::GUARD)->setUser($caller);
+        }
+
+        $remove($staff);
+
+        self::assertSame([$isNamed ? (string) $caller->id : null], self::removals()->pluck('actor_id')->all());
+    }
+
+    /**
+     * Grants removed by a deletion keep their own tenants, never the caller's.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADeletionsRemovalsKeepTheirOwnTenants(): void
+    {
+        $staff  = Staff::query()->create(['name' => 'Grace Hopper', 'email' => 'grace@example.test']);
+        $actor  = References::of('person', '7') ?? self::fail('The actor has no reference.');
+        $reader = \Mockery::mock(HeldActorReader::class, [
+            'read' => new HeldActor($actor, null, References::tenant('org-1')),
+        ]);
+
+        $staff->givePermission(InvoicePermission::REFUND->value);
+        $staff->givePermission(InvoicePermission::REFUND->value, tenant: new Reference(Organisation::TYPE, 'org-2'));
+
+        $this->app?->instance(HeldActorReader::class, $reader);
+
+        Auth::guard(self::GUARD)->setUser(new Person);
+
+        $staff->delete();
+
+        self::assertSame(['7', '7'], self::removals()->pluck('actor_id')->all());
+        self::assertEqualsCanonicalizing([null, 'org-2'], self::removals()->pluck('tenant_id')->all());
+    }
+
+    /**
      * Run the fixtures' migrations, audit-log's and `laravel-authorization`'s.
      *
      * @return void
@@ -254,6 +345,16 @@ final class AuthorizationTrailTest extends TestCase
 
         $app->make('config')->set('authorization.permission_providers', [PermissionCatalogue::class]);
         $app->make('config')->set('authorization.permission_enums', [InvoicePermission::class]);
+    }
+
+    /**
+     * The entries of permissions taken from a grantee.
+     *
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private static function removals(): Builder
+    {
+        return DB::table('audit_log_entries')->where('event', 'authorization.permission_unassigned');
     }
 
     /**

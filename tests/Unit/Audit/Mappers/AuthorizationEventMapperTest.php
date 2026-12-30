@@ -24,6 +24,7 @@ use SineMacula\Laravel\Authentication\Contracts\TenantResolver;
 use SineMacula\Laravel\Authorization\Contracts\AuthorizationEvent;
 use SineMacula\Laravel\Authorization\Contracts\AuthorizationMutation;
 use SineMacula\Laravel\Authorization\Enums\MutationOperation;
+use SineMacula\Laravel\Authorization\Enums\OperationCause;
 use SineMacula\Laravel\Authorization\Evaluation\Enums\DecisionEffect;
 use SineMacula\Laravel\Authorization\Evaluation\Enums\DecisionReason;
 use SineMacula\Laravel\Authorization\Evaluation\Enums\DecisionReport;
@@ -680,6 +681,52 @@ final class AuthorizationEventMapperTest extends TestCase
     }
 
     /**
+     * Rows of `[operation, settled, actor]`: only a deletion's own removals,
+     * naming no one, leave the actor to the caller.
+     *
+     * @return iterable<string, array{0: \SineMacula\Laravel\Authorization\Support\Operation, 1: bool, 2: ?string}>
+     */
+    public static function provideCauses(): iterable
+    {
+        $at      = CarbonImmutable::now();
+        $actor   = new Reference('operator', '2');
+        $deleted = OperationCause::GRANTEE_DELETED;
+
+        yield 'a deletion' => [new Operation(self::OPERATION, null, $at, cause: $deleted), false, null];
+
+        yield 'no cause' => [new Operation(self::OPERATION, null, $at), true, null];
+
+        yield 'a deletion naming its actor' => [new Operation(self::OPERATION, $actor, $at, cause: $deleted), true, '2'];
+
+        yield 'a deletion naming its identity' => [new Operation(self::OPERATION, null, $at, identity: $actor, cause: $deleted), true, '2'];
+
+        yield 'a delegated deletion' => [new Operation(self::OPERATION, null, $at, false, cause: $deleted), true, null];
+    }
+
+    /**
+     * A deletion's removals leave the actor to the caller, and stay trusted and
+     * correlated.
+     *
+     * @param  \SineMacula\Laravel\Authorization\Support\Operation  $operation
+     * @param  bool  $isSettled
+     * @param  ?string  $actorId
+     * @return void
+     */
+    #[DataProvider('provideCauses')]
+    public function testOnlyADeletionsRemovalsLeaveTheActorToTheCaller(Operation $operation, bool $isSettled, ?string $actorId): void
+    {
+        $record   = new PendingRecord;
+        $event    = new RoleRevoked($operation, self::person('9'), new Reference('role', '3'), 'Billing', GrantScope::platform());
+        $snapshot = self::mapper()->map($event, $record)?->snapshot();
+
+        self::assertInstanceOf(PendingSnapshot::class, $snapshot);
+        self::assertSame($isSettled, $record->isActorSettled());
+        self::assertSame($actorId, $snapshot->actor?->id);
+        self::assertSame($operation->isTrusted, $snapshot->properties['trusted'] ?? null);
+        self::assertSame('authorization:' . self::OPERATION, $snapshot->correlationId);
+    }
+
+    /**
      * A guardrail is about its tenant, a policy on a whole resource type none.
      *
      * @return void
@@ -885,6 +932,7 @@ final class AuthorizationEventMapperTest extends TestCase
             'isTrusted'       => true,
             'actor'           => null,
             'actorIdentity'   => null,
+            'cause'           => null,
             'impersonator'    => null,
             'subject'         => null,
             'tenant'          => null,
