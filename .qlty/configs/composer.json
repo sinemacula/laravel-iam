@@ -17,7 +17,7 @@
         "sinemacula/coding-standards-laravel": "^1.8.0",
         "sinemacula/laravel-audit-log": "^0.3",
         "sinemacula/laravel-authentication": "^0.5",
-        "sinemacula/laravel-authorization": "^0.10",
+        "sinemacula/laravel-authorization": "^0.11",
         "sinemacula/laravel-mfa": "^0.10",
         "sinemacula/laravel-sso": "^0.2.2",
         "slevomat/coding-standard": "^8.28"
