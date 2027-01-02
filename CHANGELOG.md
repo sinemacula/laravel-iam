@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/sinemacula/laravel-iam/compare/v0.9.0...v0.9.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* require laravel-authorization 0.11 ([#282](https://github.com/sinemacula/laravel-iam/issues/282)) ([3f25540](https://github.com/sinemacula/laravel-iam/commit/3f25540da09aeead820cc6f1da34dd92a714a85c))
+
 ## [0.9.0](https://github.com/sinemacula/laravel-iam/compare/v0.8.0...v0.9.0) (2026-12-30)
 
 
